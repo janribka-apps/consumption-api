@@ -1,0 +1,1 @@
+@../../ai/rules/simplicity.md

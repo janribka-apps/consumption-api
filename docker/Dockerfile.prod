@@ -19,7 +19,10 @@ FROM php:8.4-fpm AS runtime
 ARG APP_VERSION=0.0.0
 ENV APP_VERSION=${APP_VERSION}
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Upgrade first so Debian security fixes land even before the php base image
+# is rebuilt upstream (otherwise the Trivy scan in CI fails on fixed CVEs).
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     libpng-dev \
     libonig-dev \
     libxml2-dev \

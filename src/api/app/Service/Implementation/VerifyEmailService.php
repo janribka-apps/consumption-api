@@ -88,9 +88,14 @@ class VerifyEmailService implements VerifyEmailServiceInterface
 
   private function verifyEmail(UserVerifyEmail $verifyEmail): void
   {
+    $user = $this->userRepository->getByEmail($verifyEmail->getEmail());
+
+    if (!isset($user)) {
+      throw new VerificationException(['tokenError' => ['invalidToken']], HttpStatusCode::NOT_FOUND->value);
+    }
+
     $this->userRepository->deleteVerificationToken($verifyEmail->getToken());
 
-    $user = $this->userRepository->getByEmail($verifyEmail->getEmail());
     $user->setEmailVerifiedAt();
 
     $this->userRepository->update($user);

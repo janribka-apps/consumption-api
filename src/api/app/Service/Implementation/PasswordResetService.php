@@ -9,6 +9,7 @@ use JR\Tracker\DataObject\Data\PasswordResetData;
 use JR\Tracker\Entity\User\Contract\UserInterface;
 use JR\Tracker\Entity\User\Contract\UserPasswordResetInterface;
 use JR\Tracker\Entity\User\Implementation\UserPasswordReset;
+use JR\Tracker\Enum\DomainContextEnum;
 use JR\Tracker\Enum\HttpStatusCode;
 use JR\Tracker\Exception\VerificationException;
 use JR\Tracker\Mail\PasswordResetEmail;
@@ -45,6 +46,10 @@ class PasswordResetService implements PasswordResetServiceInterface
     $passwordResetToken = $this->verifyToken($data->token);
 
     $user = $this->userRepository->getByEmail($passwordResetToken->getEmail());
+
+    if (!isset($user)) {
+      throw new VerificationException(['tokenError' => ['invalidToken']], HttpStatusCode::NOT_FOUND->value);
+    }
 
     $this->resetPassword($user, $data->password, $data->token);
   }
@@ -97,6 +102,10 @@ class PasswordResetService implements PasswordResetServiceInterface
     $user->setPassword($hashedPassword);
     $this->userRepository->update($user);
     $this->passwordResetRepository->delete($token);
+
+    // A new password must end all existing sessions, including ones an attacker may hold
+    $this->userRepository->deleteRefreshTokes($user->getUuid(), DomainContextEnum::WEB);
+    $this->userRepository->deleteRefreshTokes($user->getUuid(), DomainContextEnum::ADMIN);
   }
   #ENDREGION
 }

@@ -1,6 +1,6 @@
 # Testing
 
-Unit tests only (PHPUnit). Scope and commands: `AGENTS.md`. Global limits (proportional tests, propose the list
+Unit tests only (PHPUnit). Scope and commands: `CLAUDE.md`. Global limits (proportional tests, propose the list
 first when more than about 10 new methods are needed) apply.
 
 ## Layout

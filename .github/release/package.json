@@ -1,0 +1,10 @@
+{
+  "name": "consumption-api-release",
+  "private": true,
+  "description": "Pinned semantic-release and plugins for the release job in .github/workflows/php-api-ci.yml",
+  "dependencies": {
+    "@semantic-release/exec": "8.0.1",
+    "conventional-changelog-conventionalcommits": "10.4.3",
+    "semantic-release": "26.0.3"
+  }
+}

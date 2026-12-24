@@ -1,0 +1,75 @@
+name: Deploy
+run-name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+
+# Points an environment's gitops overlay at the image of a release; ArgoCD then
+# deploys it. Called by CI after each new version (dev), or run by hand for any
+# environment and version: an older version is a rollback.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment (prod is added together with overlays/prod)"
+        required: true
+        type: choice
+        options:
+          - dev
+      version:
+        description: "Release to deploy, e.g. v0.5.0; an older one rolls back"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    # The deployment record in GitHub means "written to the gitops repo";
+    # whether ArgoCD has synced it is visible only in ArgoCD.
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the image of the release
+        id: image
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v${VERSION#v}"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must look like v1.2.3, got '$VERSION'." >&2
+            exit 1
+          fi
+          if ! sha=$(gh api "repos/${{ github.repository }}/commits/$version" --jq .sha); then
+            echo "Release $version does not exist." >&2
+            exit 1
+          fi
+          echo "tag=$version-${sha::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check that the image exists
+        run: docker manifest inspect "ghcr.io/${{ github.repository }}:${{ steps.image.outputs.tag }}" > /dev/null
+
+      - name: Update the image tag in the gitops repo
+        env:
+          GITOPS_REPO_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
+        run: bash .github/scripts/update-gitops-tag.sh "${{ inputs.environment }}" "${{ steps.image.outputs.tag }}"

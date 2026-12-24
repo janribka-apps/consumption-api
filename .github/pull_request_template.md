@@ -1,5 +1,5 @@
 <!-- Díky moc za tvůj pull request! ❤️ -->
-<!-- Název PR: Conventional Commits, např. "fix(auth): popis" (pravidla v CLAUDE.md, sekce "Branches, PRs and labels"). -->
+<!-- Název PR: Conventional Commits "<typ>(<volitelný scope>): popis", např. "fix(auth): popis"; typ je feat, fix, docs, test, ci, refactor, perf, chore, revert nebo build. -->
 
 ### ✅ Co bylo změněno
 

@@ -33,7 +33,7 @@ tag vX.Y.Z na main      → automaticky nasadi appku do "prod" prostredi (az bud
 
 Jak přesně appka běží v Kubernetes (dev/prod rozdíly, jak funguje sdílený Docker image
 napříč prostředími) je popsané v `consumption-gitops` repu,
-[`docs/DEPLOYMENT_GUIDE.md`](https://github.com/jr-consumption-tracker/consumption-gitops/blob/main/docs/DEPLOYMENT_GUIDE.md).
+[`docs/DEPLOYMENT_GUIDE.md`](https://github.com/janribka-apps/consumption-gitops/blob/main/docs/DEPLOYMENT_GUIDE.md).
 
 ## Nasazování
 
@@ -52,11 +52,11 @@ Tyto skripty zajišťují konzistenci, generování changelogu a správné tagov
 
 ### Prerekvizity
 
-Musíš mít nastavený `upstream` remote, který směřuje na **hlavní repozitář** (ne na tvůj fork).
-Ověř pomocí: `git remote -v`. Pokud chybí, přidej ho:
+Remote `origin` musí směřovat na **hlavní repozitář** (pracuje se přímo v něm, bez forku).
+Ověř pomocí: `git remote -v`. Pokud směřuje jinam, nastav ho:
 
 ```bash
-git remote add upstream https://github.com/jr-consumption-tracker/consumption-api.git
+git remote set-url origin https://github.com/janribka-apps/consumption-api.git
 ```
 
 ### Krok 1: Zvýšení verze
@@ -69,7 +69,7 @@ composer release:version
 - **Automaticky necommituje**, aby sis mohl změny zkontrolovat.
 
 ### Krok 2: Generování Changelogu
-Vygeneruj náhled changelogu (stahuje tagy z upstreamu pro přesné porovnání):
+Vygeneruj náhled changelogu (stahuje tagy z originu pro přesné porovnání):
 ```bash
 composer release:changelog
 ```
@@ -92,10 +92,10 @@ git push origin feature/release-v0.2.1
 3. **Zmerguj** PR do `main`.
 
 ### Krok 5: Příprava na Tagování
-Přepni se na `main` a stáhni aktuální stav z upstreamu:
+Přepni se na `main` a stáhni aktuální stav z originu:
 ```bash
 git checkout main
-git pull upstream main
+git pull origin main
 ```
 
 ### Krok 6: Vytvoření a Push Tagu
@@ -104,8 +104,8 @@ Finální krok, který vytvoří tag a pošle ho do světa:
 composer release:tag
 ```
 - Kontroluje, zda máš vše commmitnuté a pushnuté v `main`.
-- Ověří, zda tag už neexistuje na upstreamu (pokud existuje lokálně, opraví ho).
-- Vytvoří tag (např. `v0.2.1`) a **pushne ho přímo na upstream**.
+- Ověří, zda tag už neexistuje na originu (pokud existuje lokálně, opraví ho).
+- Vytvoří tag (např. `v0.2.1`) a **pushne ho přímo na origin**.
 
 ### Krok 7: GitHub Release
 1. Jdi na GitHub do záložky **Releases**.
@@ -115,4 +115,4 @@ composer release:tag
 5. Zveřejni release.
 
 ---
-**Poznámka:** Všechny skripty jsou interaktivní a v případě chyby (např. neexistující upstream) tě včas zastaví.
+**Poznámka:** Všechny skripty jsou interaktivní a v případě chyby (např. neexistující origin) tě včas zastaví.

@@ -17,6 +17,9 @@ use JR\Tracker\Strategy\Contract\AuthStrategyInterface;
 
 class WebAuthStrategy implements AuthStrategyInterface
 {
+  // Well-formed bcrypt hash with the same cost as HashService (12); only used to spend the same time on unknown users
+  private const string DUMMY_PASSWORD_HASH = '$2y$12$Zx3QpL8vN2kR7tY1mW5cHeb9GfT4sVq1XzLr8NwD3jKy6PhU0oMcS';
+
   public function __construct(
     private readonly TokenConfig $tokenConfig,
     private readonly AuthCookieConfig $authCookieConfig,
@@ -48,22 +51,29 @@ class WebAuthStrategy implements AuthStrategyInterface
   public function verifyUser(?UserInterface $user, string $password): void
   {
     if (!isset($user)) {
+      // Same bcrypt work as for an existing account, so the response time does not reveal whether it exists
+      password_verify($password, self::DUMMY_PASSWORD_HASH);
+
       throw new ValidationException(['general' => ['invalidCredentials']], HttpStatusCode::UNAUTHORIZED->value);
     }
 
+    $isPasswordValid = password_verify($password, $user->getPassword());
+
+    // During a lockout every attempt gets the same answer, so a correct password cannot be confirmed by guessing
     if ($user->getWebLoginRestrictedUntil() && $user->getWebLoginRestrictedUntil() > new \DateTime()) {
-      throw new ValidationException(['general' => ['tooManyRequests']], HttpStatusCode::TOO_MANY_REQUESTS->value);
+      throw new ValidationException(['general' => ['invalidCredentials']], HttpStatusCode::UNAUTHORIZED->value);
     }
 
-    if ($user->getIsDisabled()) {
-      throw new ValidationException(['general' => ['accessDenied']], HttpStatusCode::LOCKED->value);
-    }
-
-    if (!password_verify($password, $user->getPassword())) {
+    if (!$isPasswordValid) {
       $this->userRepository->logLoginAttempt(DomainContextEnum::WEB, $user, false);
       $this->userRepository->checkAndRestrictLogin(DomainContextEnum::WEB, $user);
 
       throw new ValidationException(['general' => ['invalidCredentials']], HttpStatusCode::UNAUTHORIZED->value);
+    }
+
+    // Account state is revealed only after a correct password
+    if ($user->getIsDisabled()) {
+      throw new ValidationException(['general' => ['accessDenied']], HttpStatusCode::LOCKED->value);
     }
 
     $emailVerifiedAt = $user->getEmailVerifiedAt();

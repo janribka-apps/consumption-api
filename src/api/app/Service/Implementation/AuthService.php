@@ -225,7 +225,10 @@ class AuthService implements AuthServiceInterface
       $hackedEmail = $decoded->email;
       $hackedUser = $this->userRepository->getByEmail($hackedEmail);
 
-      $this->userRepository->deleteRefreshTokes($hackedUser->getUuid(), $domain);
+      // The token may outlive its user (account deleted); then there is nothing to revoke
+      if ($hackedUser) {
+        $this->userRepository->deleteRefreshTokes($hackedUser->getUuid(), $domain);
+      }
 
       throw new ValidationException(['forbidden' => ['noUser']], HttpStatusCode::FORBIDDEN->value);
     }
@@ -252,6 +255,8 @@ class AuthService implements AuthServiceInterface
 
     if (!$decoded) {
       $this->userRepository->deleteRefreshToken($user->getUuid(), $domain);
+
+      throw new ValidationException(['forbidden' => ['invalidToken']], HttpStatusCode::FORBIDDEN->value);
     }
     if ($user->getUuid() !== $decoded->uuid) {
       throw new ValidationException(['forbidden' => ['invalidToken']], HttpStatusCode::FORBIDDEN->value);

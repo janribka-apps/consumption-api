@@ -69,7 +69,7 @@ class TokenService implements TokenServiceInterface
     $tokenParts = explode(' ', $authHeader);
 
     if (count($tokenParts) !== 2) {
-      return $handler->handle($request)->withStatus(HttpStatusCode::UNAUTHORIZED->value);
+      return $this->responseFactory->createResponse(HttpStatusCode::UNAUTHORIZED->value);
     }
 
     $token = explode(' ', $authHeader)[1];
@@ -77,14 +77,14 @@ class TokenService implements TokenServiceInterface
     try {
       $key = new Key($config->keyAccess, $config->algorithm);
       $decoded = JWT::decode($token, $key);
-
-      $request = $request->withAttribute('uuid', $decoded->userInfo->uuid);
-      $request = $request->withAttribute('roles', $decoded->userInfo->roles);
-
-      return $handler->handle($request);
     } catch (Exception) {
-      return $handler->handle($request)->withStatus(HttpStatusCode::FORBIDDEN->value);
+      return $this->responseFactory->createResponse(HttpStatusCode::FORBIDDEN->value);
     }
+
+    $request = $request->withAttribute('uuid', $decoded->userInfo->uuid);
+    $request = $request->withAttribute('roles', $decoded->userInfo->roles);
+
+    return $handler->handle($request);
   }
 
   public function decodeToken(string $token, string $tokenKey, string $algorithm): object|null

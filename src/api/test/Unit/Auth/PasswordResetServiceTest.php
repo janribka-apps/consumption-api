@@ -8,6 +8,8 @@ use JR\Tracker\Config;
 use JR\Tracker\DataObject\Data\PasswordResetData;
 use JR\Tracker\Entity\User\Contract\UserInterface;
 use JR\Tracker\Entity\User\Contract\UserPasswordResetInterface;
+use JR\Tracker\Entity\User\Implementation\UserPasswordReset;
+use JR\Tracker\Enum\DomainContextEnum;
 use JR\Tracker\Enum\HttpStatusCode;
 use JR\Tracker\Exception\VerificationException;
 use JR\Tracker\Mail\PasswordResetEmail;
@@ -134,6 +136,7 @@ class PasswordResetServiceTest extends TestCase
       ->willReturn($passwordResetToken);
 
     $user = $this->createMock(UserInterface::class);
+    $user->method('getUuid')->willReturn('uuid-reset-user');
     $this->userRepository->expects($this->once())
       ->method('getByEmail')
       ->with($email)
@@ -156,7 +159,18 @@ class PasswordResetServiceTest extends TestCase
       ->method('delete')
       ->with($token);
 
+    // A new password must end every existing session, web and admin
+    $revokedDomains = [];
+    $this->userRepository->expects($this->exactly(2))
+      ->method('deleteRefreshTokes')
+      ->willReturnCallback(function (string $idUser, DomainContextEnum $domain) use (&$revokedDomains): void {
+        $this->assertSame('uuid-reset-user', $idUser);
+        $revokedDomains[] = $domain;
+      });
+
     $this->passwordResetService->attemptReset($data);
+
+    $this->assertSame([DomainContextEnum::WEB, DomainContextEnum::ADMIN], $revokedDomains);
   }
 
   #[TestDox('PasswordResetService: attemptReset rejects an unknown reset token')]
@@ -208,5 +222,111 @@ class PasswordResetServiceTest extends TestCase
       $this->assertArrayHasKey('tokenError', $e->errors);
       $this->assertContains('expiredToken', $e->errors['tokenError']);
     }
+  }
+
+  #[TestDox('PasswordResetService: attemptReset rejects a valid token whose user no longer exists')]
+  public function testAttemptResetRejectsTokenOfDeletedUser(): void
+  {
+    $email = 'deleted@example.com';
+    $token = 'orphan-token';
+    $data = new PasswordResetData('NewPassword123!', 'NewPassword123!', $token);
+
+    $passwordResetToken = $this->createMock(UserPasswordResetInterface::class);
+    $passwordResetToken->method('getEmail')->willReturn($email);
+    $passwordResetToken->method('getIsExpired')->willReturn(false);
+
+    $this->passwordResetRepository->method('getByToken')
+      ->with($token)
+      ->willReturn($passwordResetToken);
+    $this->userRepository->expects($this->once())
+      ->method('getByEmail')
+      ->with($email)
+      ->willReturn(null);
+
+    $this->hashService->expects($this->never())->method('hash');
+    $this->userRepository->expects($this->never())->method('update');
+    $this->passwordResetRepository->expects($this->never())->method('delete');
+
+    try {
+      $this->passwordResetService->attemptReset($data);
+      $this->fail('Expected VerificationException for a token of a deleted user');
+    } catch (VerificationException $e) {
+      $this->assertSame(HttpStatusCode::NOT_FOUND->value, $e->getCode());
+      $this->assertArrayHasKey('tokenError', $e->errors);
+      $this->assertContains('invalidToken', $e->errors['tokenError']);
+    }
+  }
+
+  #[TestDox('PasswordResetService: the reset link renews an existing reset token instead of creating a new one')]
+  public function testCreateLinkUpdatesExistingToken(): void
+  {
+    $email = 'test@example.com';
+    $existingToken = (new UserPasswordReset())->setEmail($email);
+
+    $this->passwordResetRepository->method('getByEmail')
+      ->with($email)
+      ->willReturn($existingToken);
+    $this->passwordResetRepository->expects($this->once())
+      ->method('update')
+      ->with($this->identicalTo($existingToken));
+    $this->passwordResetRepository->expects($this->never())->method('create');
+
+    $link = $this->requestResetLink($email);
+
+    $this->assertSame('https://app.example.com/reset-password/' . $existingToken->getToken(), $link);
+  }
+
+  #[TestDox('PasswordResetService: the reset link creates a new reset token and joins base URL, callback and token')]
+  public function testCreateLinkCreatesNewToken(): void
+  {
+    $email = 'test@example.com';
+
+    $this->passwordResetRepository->method('getByEmail')
+      ->with($email)
+      ->willReturn(null);
+
+    $createdToken = null;
+    $this->passwordResetRepository->expects($this->once())
+      ->method('create')
+      ->with($this->callback(function (UserPasswordResetInterface $token) use (&$createdToken) {
+        $createdToken = $token;
+
+        return true;
+      }));
+    $this->passwordResetRepository->expects($this->never())->method('update');
+
+    $link = $this->requestResetLink($email);
+
+    $this->assertInstanceOf(UserPasswordResetInterface::class, $createdToken);
+    $this->assertSame($email, $createdToken->getEmail());
+    // The trailing slash of client_app_url is removed so the URL has no double slash
+    $this->assertSame('https://app.example.com/reset-password/' . $createdToken->getToken(), $link);
+  }
+
+  /** Runs attemptRequest for an existing user and returns the link the email would contain. */
+  private function requestResetLink(string $email): string
+  {
+    $user = $this->createMock(UserInterface::class);
+    $user->method('getEmail')->willReturn($email);
+
+    $this->userRepository->method('getByEmail')
+      ->with($email)
+      ->willReturn($user);
+    $this->config->method('get')
+      ->willReturnCallback(fn(string $name) => [
+        'client_app_url' => 'https://app.example.com/',
+        'password_reset_callback_url' => '/reset-password/',
+      ][$name]);
+
+    $link = '';
+    $this->passwordResetEmail->expects($this->once())
+      ->method('send')
+      ->willReturnCallback(function (UserInterface $user, callable $linkGenerator) use (&$link): void {
+        $link = $linkGenerator($user, 1);
+      });
+
+    $this->passwordResetService->attemptRequest($email);
+
+    return $link;
   }
 }

@@ -341,21 +341,21 @@ $composer = json_decode(file_get_contents($composerFile), true);
 $version = $composer['version'] ?? '0.0.0';
 $tagName = "v$version";
 
-// 3. Verify Upstream Remote
+// 3. Verify Origin Remote
 exec('git remote', $remotes, $remoteRet);
-if (!in_array('upstream', $remotes)) {
-  echo colorize("❌ Remote 'upstream' neexistuje!\n", COLOR_RED);
-  echo "Tento skript vyžaduje nastavený 'upstream' pro hlavní repozitář.\n";
-  echo "Přidej ho pomocí: git remote add upstream <url>\n";
+if (!in_array('origin', $remotes)) {
+  echo colorize("❌ Remote 'origin' neexistuje!\n", COLOR_RED);
+  echo "Tento skript vyžaduje nastavený 'origin' pro hlavní repozitář.\n";
+  echo "Přidej ho pomocí: git remote add origin <url>\n";
   exit(1);
 }
-$targetRemote = 'upstream';
+$targetRemote = 'origin';
 
-// 4. Check Upstream State
-echo "\nKontroluji upstream ($targetRemote)...\n";
+// 4. Check Origin State
+echo "\nKontroluji origin ($targetRemote)...\n";
 exec("git ls-remote --tags $targetRemote $tagName 2>&1", $remoteOut, $remoteRet);
 if (!empty($remoteOut)) {
-  echo colorize("❌ Tag $tagName již existuje na upstream!\n", COLOR_RED);
+  echo colorize("❌ Tag $tagName již existuje na origin!\n", COLOR_RED);
   echo "Nelze vydat stejnou verzi znovu.\n";
   exit(0);
 }

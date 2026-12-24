@@ -47,14 +47,14 @@ Frontend monorepo containing both the public web application and admin interface
 1. **Clone the repositories**
 
 ```bash
-mkdir jr-consumption-tracker
-cd jr-consumption-tracker
+mkdir janribka-apps
+cd janribka-apps
 
 # Clone API
-git clone git@github.com:jr-consumption-tracker/consumption-api.git
+git clone git@github.com:janribka-apps/consumption-api.git
 
 # Clone Web
-git clone git@github.com:jr-consumption-tracker/consumption-web.git
+git clone git@github.com:janribka-apps/consumption-web.git
 ```
 
 2. **Start the API**
@@ -93,8 +93,8 @@ Each repository contains its own detailed README with specific setup instruction
 
 ## 📚 Documentation
 
-- [API Documentation](https://github.com/jr-consumption-tracker/consumption-api#readme)
-- [Web Documentation](https://github.com/jr-consumption-tracker/consumption-web#readme)
+- [API Documentation](https://github.com/janribka-apps/consumption-api#readme)
+- [Web Documentation](https://github.com/janribka-apps/consumption-web#readme)
 
 ## 🤝 Contributing
 

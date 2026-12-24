@@ -194,7 +194,7 @@ jobs:
       - name: Aktualizovat image tag v gitops repu (dev)
         if: steps.meta.outputs.environment == 'dev'
         run: |
-          git clone https://x-access-token:${{ secrets.GITOPS_REPO_TOKEN }}@github.com/jr-consumption-tracker/consumption-gitops.git gitops
+          git clone https://x-access-token:${{ secrets.GITOPS_REPO_TOKEN }}@github.com/janribka-apps/consumption-gitops.git gitops
           cd gitops
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

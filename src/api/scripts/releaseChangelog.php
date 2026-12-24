@@ -36,11 +36,11 @@ function parse_tags($commitMessage)
 }
 
 /**
- * Finds the latest tag matching v* from upstream remote
+ * Finds the latest tag matching v* from origin remote
  */
 function get_latest_tag()
 {
-  exec('git ls-remote --tags upstream 2>&1', $out, $return);
+  exec('git ls-remote --tags origin 2>&1', $out, $return);
   if ($return !== 0 || empty($out)) {
     return null;
   }
@@ -87,10 +87,10 @@ $latestTag = get_latest_tag();
 $baseTag = $latestTag;
 $releaseVersion = "v$currentVersion";
 
-// 2. Fetch commits from upstream/main
+// 2. Fetch commits from origin/main
 $format = "%s|%h|%an";
-// Compare upstream/main against the latest tag
-$range = $baseTag ? "$baseTag..upstream/main" : "-n 50 upstream/main";
+// Compare origin/main against the latest tag
+$range = $baseTag ? "$baseTag..origin/main" : "-n 50 origin/main";
 $cmd = "git log $range --format=\"$format\" 2>&1";
 exec($cmd, $rawCommits, $return);
 

@@ -17,13 +17,19 @@ docker compose up -d
 Jedna integrační větev, žádná `develop`:
 
 ```
-feature/xxx, fix/xxx  → PR do main
-main                    → KAZDY merge automaticky nasadi appku do "dev" prostredi
-tag vX.Y.Z na main      → automaticky nasadi appku do "prod" prostredi (az bude hosting)
+<typ>/xxx (feat/, fix/, ...)  → PR do main
+main                         → KAZDY merge automaticky nasadi appku do "dev" prostredi
+tag vX.Y.Z na main           → automaticky nasadi appku do "prod" prostredi (az bude hosting)
 ```
 
-- **Feature/fix větve** — vytváříš z `main`, PR míří zpátky do `main`. CI (testy,
-  PHPStan, Docker build test) proběhne na PR, appka se ale nikam nenasazuje.
+- **Větve `<typ>/<název>`** — typ je typ commitu: `feat/`, `fix/`, `chore/`, `docs/`,
+  `refactor/`, `test/`, `ci/`, `perf/`, `build/`. Vytváříš z `main`, PR míří zpátky do
+  `main`. CI (testy, PHPStan, Docker build test) proběhne na PR, appka se ale nikam
+  nenasazuje.
+- **Název PR** je ve formátu Conventional Commits (`fix(auth): popis`), PR se merguje
+  jen squashem a název se stane commitem v `main`. Workflow `pr-checks.yml` název
+  zkontroluje a doplní labely `typ:`/`oblast:` — pravidla viz [CLAUDE.md](CLAUDE.md),
+  sekce "Branches, PRs and labels".
 - **`main`** — jakmile se do něj něco smerguje (bez tagu), CI automaticky postaví Docker
   image, pošle ho do GHCR a **samo** upraví tag v `consumption-gitops` — appka v "dev"
   prostředí (`https://spotreba-energie.local/api/`) se do pár minut aktualizuje bez

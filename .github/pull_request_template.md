@@ -1,4 +1,5 @@
 <!-- Díky moc za tvůj pull request! ❤️ -->
+<!-- Název PR: Conventional Commits, např. "fix(auth): popis" (pravidla v CLAUDE.md, sekce "Branches, PRs and labels"). -->
 
 ### ✅ Co bylo změněno
 

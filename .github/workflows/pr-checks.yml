@@ -1,0 +1,66 @@
+name: PR checks
+
+# Checks the PR title (Conventional Commits; semantic-release reads it from the squash
+# commit) and keeps the labels in line with it. Labels are set and checked in the same
+# job: a label added with GITHUB_TOKEN does not start a new workflow run.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  pull-requests: write
+
+jobs:
+  title-and-labels:
+    name: PR title + labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const TYPE_LABELS = {
+              feat: 'typ:funkce', perf: 'typ:funkce',
+              fix: 'typ:chyba', revert: 'typ:chyba',
+              refactor: 'typ:uklid', chore: 'typ:uklid',
+              docs: 'typ:ukol', test: 'typ:ukol', ci: 'typ:ukol', build: 'typ:ukol',
+            };
+            const DEFAULT_AREA = 'oblast:api';
+
+            const pr = context.payload.pull_request;
+            const type = /^(\w+)(?:\([\w./-]+\))?!?: \S/.exec(pr.title)?.[1];
+            if (!Object.hasOwn(TYPE_LABELS, type ?? '')) {
+              core.setFailed(
+                `PR title "${pr.title}" is not a Conventional Commit. Use "<type>(<optional scope>): <summary>" ` +
+                `with a type from: ${Object.keys(TYPE_LABELS).join(', ')}. Add "!" before ":" for a breaking change.`,
+              );
+              return;
+            }
+
+            const issue = { ...context.repo, issue_number: pr.number };
+            const labelNames = async () =>
+              (await github.rest.issues.listLabelsOnIssue({ ...issue, per_page: 100 })).data.map((l) => l.name);
+
+            const wanted = TYPE_LABELS[type];
+            const current = await labelNames();
+            const add = [];
+            if (!current.includes(wanted)) add.push(wanted);
+            if (!current.some((n) => n.startsWith('oblast:'))) add.push(DEFAULT_AREA);
+            const remove = current.filter((n) => n.startsWith('typ:') && n !== wanted);
+            try {
+              if (add.length) await github.rest.issues.addLabels({ ...issue, labels: add });
+              for (const name of remove) await github.rest.issues.removeLabel({ ...issue, name });
+            } catch (error) {
+              // PRs from forks get a read-only token; the check below still runs.
+              core.warning(`Could not update labels: ${error.message}`);
+            }
+
+            const labels = await labelNames();
+            core.info(`Labels: ${labels.join(', ')}`);
+            if (!labels.some((n) => n.startsWith('typ:')) || !labels.some((n) => n.startsWith('oblast:'))) {
+              core.setFailed('The PR needs a typ: label and an oblast: label.');
+            }

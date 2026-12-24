@@ -14,7 +14,7 @@ local environment is Docker Compose in `docker/` ([DOCKER_COMMANDS.md](DOCKER_CO
 - `composer test:unit` unit tests; one file: `vendor/bin/phpunit test/Unit/Auth/AuthServiceTest.php`
 - `composer lint:check` PHPCS (PSR-12), `composer lint:fix` php-cs-fixer (config: `.php-cs-fixer.dist.php`)
 - `composer release:analyze` PHPStan level 5 ([STATIC_ANALYSIS.md](STATIC_ANALYSIS.md))
-- Migrations: [MIGRATIONS.md](MIGRATIONS.md). Release and branches: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Migrations: [MIGRATIONS.md](MIGRATIONS.md). Release and deployment: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Default behavior
 
@@ -23,6 +23,23 @@ local environment is Docker Compose in `docker/` ([DOCKER_COMMANDS.md](DOCKER_CO
 - Do not duplicate existing logic. Prefer the simpler solution.
 - Existing code has some known bad spots (see `ai/rules/code-style.md`); do not copy them and do not clean them
   up unless asked.
+
+## Branches, PRs and labels
+
+- Branch from `main` as `<type>/<short-name>`, with a type prefix: `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`,
+  `test/`, `ci/`, `perf/`, `build/`.
+- PR title in Conventional Commits: `<type>(<optional scope>): <summary>`, type one of `feat`, `fix`, `docs`, `test`,
+  `ci`, `refactor`, `perf`, `chore`, `revert`, `build`; `!` before `:` marks a breaking change. PRs are squash-merged,
+  so the title becomes the commit on `main`.
+- Issue title: a plain sentence that describes the problem or task, without a type or area prefix (the labels carry
+  them).
+- Every PR and issue gets one `typ:` and one `oblast:` label; set them when you create it
+  (`gh pr create --label ...`, `gh issue create --label ...`):
+  - `typ:` from the type: `feat`, `perf` → `typ:funkce`; `fix`, `revert` → `typ:chyba`; `refactor`, `chore` →
+    `typ:uklid`; `docs`, `test`, `ci`, `build` → `typ:ukol`; `typ:diskuze` only for discussion issues.
+  - `oblast:`: `oblast:api`, or `oblast:admin` for admin endpoints.
+- [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml) checks the title, sets the `typ:` label that
+  matches it (and `oblast:api` if no `oblast:` label is set) and fails if a label is missing.
 
 ## Test scope of this repo (takes precedence over the global test rules)
 

@@ -29,9 +29,10 @@ workflow Deploy (rucne)       → libovolna verze do libovolneho prostredi (i ro
   nenasazuje.
 - **Název PR** je ve formátu Conventional Commits (`fix(auth): popis`), PR se merguje
   jen squashem a název se stane commitem v `main`. Workflow `pr-checks.yml` název
-  zkontroluje a doplní labely `typ:`/`oblast:` — pravidla viz [CLAUDE.md](CLAUDE.md),
-  sekce "Branches, PRs and labels". Název PR zároveň určuje, jestli a jaká vznikne
-  verze (viz níže).
+  zkontroluje a doplní labely: `typ:` podle typu (`feat`, `perf` → `typ:funkce`; `fix`,
+  `revert` → `typ:chyba`; `refactor`, `chore` → `typ:uklid`; `docs`, `test`, `ci`,
+  `build` → `typ:ukol`) a `oblast:api`, pokud chybí (`oblast:admin` pro admin endpointy).
+  Název PR zároveň určuje, jestli a jaká vznikne verze (viz níže).
 - **`main`** — po každém merge CI zjistí, jestli od posledního tagu přibyl commit, který
   zakládá novou verzi. Pokud ano, vznikne verze, image a nasazení do "dev"
   (`https://spotreba-energie.local/api/`) bez jakéhokoliv ručního zásahu. Žádné SSH na

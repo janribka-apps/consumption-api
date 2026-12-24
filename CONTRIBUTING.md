@@ -17,9 +17,10 @@ docker compose up -d
 Jedna integrační větev, žádná `develop`:
 
 ```
-<typ>/xxx (feat/, fix/, ...)  → PR do main
-main                         → KAZDY merge automaticky nasadi appku do "dev" prostredi
-tag vX.Y.Z na main           → automaticky nasadi appku do "prod" prostredi (az bude hosting)
+<typ>/xxx (feat/, fix/, ...)  → PR do main (jen squash merge)
+merge do main                 → semantic-release: nova verze vX.Y.Z + GitHub Release
+                                → image vX.Y.Z-<sha7> v GHCR → automaticky do "dev"
+workflow Deploy (rucne)       → libovolna verze do libovolneho prostredi (i rollback)
 ```
 
 - **Větve `<typ>/<název>`** — typ je typ commitu: `feat/`, `fix/`, `chore/`, `docs/`,
@@ -29,96 +30,54 @@ tag vX.Y.Z na main           → automaticky nasadi appku do "prod" prostredi (a
 - **Název PR** je ve formátu Conventional Commits (`fix(auth): popis`), PR se merguje
   jen squashem a název se stane commitem v `main`. Workflow `pr-checks.yml` název
   zkontroluje a doplní labely `typ:`/`oblast:` — pravidla viz [CLAUDE.md](CLAUDE.md),
-  sekce "Branches, PRs and labels".
-- **`main`** — jakmile se do něj něco smerguje (bez tagu), CI automaticky postaví Docker
-  image, pošle ho do GHCR a **samo** upraví tag v `consumption-gitops` — appka v "dev"
-  prostředí (`https://spotreba-energie.local/api/`) se do pár minut aktualizuje bez
-  jakéhokoliv ručního zásahu. Žádné SSH na server, žádný ruční `kubectl apply`.
-- **Tag na `main`** (`vX.Y.Z`) — samostatný, vědomý krok navíc k běžnému merge (viz
-  "Vydávání nových verzí" níže). Spouštěčem nasazení do produkce je jen tag, ne merge.
+  sekce "Branches, PRs and labels". Název PR zároveň určuje, jestli a jaká vznikne
+  verze (viz níže).
+- **`main`** — po každém merge CI zjistí, jestli od posledního tagu přibyl commit, který
+  zakládá novou verzi. Pokud ano, vznikne verze, image a nasazení do "dev"
+  (`https://spotreba-energie.local/api/`) bez jakéhokoliv ručního zásahu. Žádné SSH na
+  server, žádný ruční `kubectl apply`, žádný ruční tag.
 
 Jak přesně appka běží v Kubernetes (dev/prod rozdíly, jak funguje sdílený Docker image
 napříč prostředími) je popsané v `consumption-gitops` repu,
 [`docs/DEPLOYMENT_GUIDE.md`](https://github.com/janribka-apps/consumption-gitops/blob/main/docs/DEPLOYMENT_GUIDE.md).
 
+## Vydávání verzí
+
+Verze vydává automaticky [semantic-release](https://semantic-release.gitbook.io/)
+(konfigurace [`.releaserc.json`](.releaserc.json)) při každém merge do `main` — žádné
+ruční skripty, žádný ruční tag, žádný `CHANGELOG.md`. Changelog jsou
+[GitHub Releases](https://github.com/janribka-apps/consumption-api/releases).
+
+| Typ v názvu PR | Nová verze |
+| --- | --- |
+| `feat` | minor (0.4.2 → 0.5.0) |
+| `fix`, `perf`, `refactor`, `build`, `revert`, `chore(deps)` | patch (0.4.2 → 0.4.3) |
+| `!` před dvojtečkou (např. `feat!: ...`) | major (0.4.2 → 1.0.0) |
+| `docs`, `test`, `ci`, ostatní `chore` | žádná — bez image a bez nasazení |
+
+Postup v CI (`php-api-ci.yml`, job `Release & Push Image`): dry run semantic-release
+zjistí další verzi → build image s `APP_VERSION=X.Y.Z` → Trivy scan → push
+`ghcr.io/janribka-apps/consumption-api:vX.Y.Z-<sha7>` → teprve potom tag `vX.Y.Z`
+a GitHub Release → nasazení do dev. Když build nebo scan selže, verze nevznikne.
+
+Verze semantic-release a jeho pluginů (včetně všech závislostí) jsou připnuté v
+[`.github/release/package-lock.json`](.github/release/package-lock.json); CI je instaluje
+přes `npm ci`. Aktualizace: v `.github/release` spusť
+`npm install --ignore-scripts <balíček>@<verze>` a commitni `package.json` i lockfile.
+
 ## Nasazování
 
-**Do dev prostředí:** automaticky, viz výše — stačí smergovat PR do `main`.
+Image se staví jednou a stejný image jde do všech prostředí; liší se jen konfigurace
+v gitops overlayi (ConfigMap, SealedSecret).
 
-**Do produkce (release):** vytvoření tagu na `main`, viz sekce níže
-("Vydávání nových verzí"). Dokud neexistuje produkční hosting, tag appku nikam
-nenasadí (jen postaví a otaguje image) — jakmile hosting bude, CI i gitops repo jsou
-na to už teď připravené (`overlays/prod/` bude potřeba jen založit, viz
-`DEPLOYMENT_GUIDE.md` sekce 7).
-
-## Vydávání nových verzí (Release Process)
-
-Pro vydání nové verze používáme sadu automatizovaných skriptů v `src/api`.
-Tyto skripty zajišťují konzistenci, generování changelogu a správné tagování v hlavním repozitáři.
-
-### Prerekvizity
-
-Remote `origin` musí směřovat na **hlavní repozitář** (pracuje se přímo v něm, bez forku).
-Ověř pomocí: `git remote -v`. Pokud směřuje jinam, nastav ho:
-
-```bash
-git remote set-url origin https://github.com/janribka-apps/consumption-api.git
-```
-
-### Krok 1: Zvýšení verze
-Spusť v `src/api`:
-```bash
-composer release:version
-```
-- Interaktivně se zeptá na typ verze (Patch, Minor, Major, Pre-release).
-- Aktualizuje `composer.json` a `.env`.
-- **Automaticky necommituje**, aby sis mohl změny zkontrolovat.
-
-### Krok 2: Generování Changelogu
-Vygeneruj náhled changelogu (stahuje tagy z originu pro přesné porovnání):
-```bash
-composer release:changelog
-```
-- Zkopíruj si výstup a případně ho vlož do `CHANGELOG.md` nebo si ho schovej pro GitHub Release.
-
-### Krok 3: Commit změn
-Vytvoř commit s novou verzí (a případně aktualizovaným changelogem):
-```bash
-git commit -am "chore: release v0.2.1"
-```
-
-### Krok 4: Push a Pull Request
-Release branch vytváříš z `main` (žádná zvláštní výjimka — je to stejný postup jako
-u kteréhokoliv jiného PR, protože `main` je jediná integrační větev):
-```bash
-git push origin feature/release-v0.2.1
-```
-1. Otevři Pull Request na GitHubu, cílová větev `main`.
-2. Počkej na CI/CD testy a review.
-3. **Zmerguj** PR do `main`.
-
-### Krok 5: Příprava na Tagování
-Přepni se na `main` a stáhni aktuální stav z originu:
-```bash
-git checkout main
-git pull origin main
-```
-
-### Krok 6: Vytvoření a Push Tagu
-Finální krok, který vytvoří tag a pošle ho do světa:
-```bash
-composer release:tag
-```
-- Kontroluje, zda máš vše commmitnuté a pushnuté v `main`.
-- Ověří, zda tag už neexistuje na originu (pokud existuje lokálně, opraví ho).
-- Vytvoří tag (např. `v0.2.1`) a **pushne ho přímo na origin**.
-
-### Krok 7: GitHub Release
-1. Jdi na GitHub do záložky **Releases**.
-2. Klikni na **Draft a new release**.
-3. Vyber tag, který jsi právě vytvořil.
-4. Do popisu vlož text z **Kroku 3**.
-5. Zveřejni release.
-
----
-**Poznámka:** Všechny skripty jsou interaktivní a v případě chyby (např. neexistující origin) tě včas zastaví.
+- **Dev:** automaticky po každé nové verzi (CI volá workflow `deploy.yml`).
+- **Ručně a rollback:** Actions → **Deploy** → Run workflow → prostředí a verze (např.
+  `v0.4.3`). Starší verze = rollback. Z terminálu:
+  `gh workflow run deploy.yml -f environment=dev -f version=v0.4.3`.
+- Workflow ověří, že verze i její image existují, a zapíše tag image do
+  `apps/api/overlays/<prostředí>/kustomization.yaml` v `consumption-gitops`; ArgoCD ho
+  do pár minut nasadí. Každé nasazení je vidět v GitHubu v záložce **Deployments**
+  (GitHub Environments). Záznam znamená "zapsáno do gitops", ne "běží" — GitHub na
+  ArgoCD nedosáhne, stav ověříš v ArgoCD.
+- **Prod:** zatím neexistuje; volba `prod` přibude spolu s `overlays/prod/` (viz
+  `DEPLOYMENT_GUIDE.md` sekce 7).

@@ -3,7 +3,6 @@ name: Kontrola kódu PHP API
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
 
@@ -50,9 +49,6 @@ jobs:
 
       - name: Validace composer.json a composer.lock
         working-directory: src/api
-        # bez --strict zamerne - "version" pole je nutne (ctu ho CI pro
-        # baked APP_VERSION v Docker image), takze tohle upozorneni
-        # nemuzeme splnit a nechceme kvuli nemu shazovat cely pipeline
         run: composer validate
 
       - name: Cache Composer dependencies
@@ -96,10 +92,6 @@ jobs:
       - name: Checkout kódu
         uses: actions/checkout@v4
 
-      - name: Zjištění verze z composer.json
-        id: version
-        run: echo "app_version=$(jq -r .version src/api/composer.json)" >> "$GITHUB_OUTPUT"
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -111,8 +103,6 @@ jobs:
           push: false
           load: true
           tags: consumption-api:test
-          build-args: |
-            APP_VERSION=${{ steps.version.outputs.app_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -125,38 +115,58 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
 
-  build-and-push:
-    name: Build & Push Image
+  release:
+    name: Release & Push Image
     needs: test
-    # kazdy push/merge do main (bez tagu) = dev deploy, vytvoreni
-    # verzoveho tagu = prod deploy - zadna zvlastni develop vetev
-    if: |
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Every merge to main: semantic-release decides from the commit titles whether
+    # there is a new version. The image is built and pushed first, the tag and the
+    # GitHub Release come last, so a version never exists without its image.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: release
+      cancel-in-progress: false
     permissions:
-      contents: read
+      contents: write
       packages: write
     outputs:
-      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.next.outputs.version }}
+    env:
+      # Versions of semantic-release and its plugins are pinned, transitive
+      # dependencies included, in .github/release/package-lock.json.
+      SEMANTIC_RELEASE: .github/release/node_modules/.bin/semantic-release
     steps:
       - name: Checkout kódu
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Určení cílového prostředí a tagu image
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: .github/release/package-lock.json
+
+      - name: Install semantic-release
+        run: npm ci --prefix .github/release --ignore-scripts --no-audit --no-fund
+
+      - name: Next version (semantic-release dry run)
+        id: next
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: $SEMANTIC_RELEASE --dry-run
+
+      - name: No new version
+        if: steps.next.outputs.version == ''
+        run: echo "No commit since the last tag creates a version (see .releaserc.json); no image, no deploy."
+
+      - name: Image name
+        if: steps.next.outputs.version != ''
         id: meta
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            echo "environment=prod" >> "$GITHUB_OUTPUT"
-            echo "image_tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "environment=dev" >> "$GITHUB_OUTPUT"
-            echo "image_tag=dev-${{ github.sha }}" >> "$GITHUB_OUTPUT"
-          fi
-          echo "image=ghcr.io/${{ github.repository }}" >> "$GITHUB_OUTPUT"
-          echo "app_version=$(jq -r .version src/api/composer.json)" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/${{ github.repository }}:v${{ steps.next.outputs.version }}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
+        if: steps.next.outputs.version != ''
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -164,48 +174,52 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Docker Buildx
+        if: steps.next.outputs.version != ''
         uses: docker/setup-buildx-action@v3
 
       - name: Build image (lokálně, pro scan před pushem)
+        if: steps.next.outputs.version != ''
         uses: docker/build-push-action@v5
         with:
           context: .
           file: docker/Dockerfile.prod
           push: false
           load: true
-          tags: ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.image_tag }}
+          tags: ${{ steps.meta.outputs.image }}
           build-args: |
-            APP_VERSION=${{ steps.meta.outputs.app_version }}
+            APP_VERSION=${{ steps.next.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan image na zranitelnosti (Trivy)
+        if: steps.next.outputs.version != ''
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.image_tag }}
+          image-ref: ${{ steps.meta.outputs.image }}
           format: table
           severity: CRITICAL,HIGH
           exit-code: "1"
           ignore-unfixed: true
 
       - name: Push image do GHCR
-        run: docker push ghcr.io/${{ github.repository }}:${{ steps.meta.outputs.image_tag }}
+        if: steps.next.outputs.version != ''
+        run: docker push "${{ steps.meta.outputs.image }}"
 
-      - name: Aktualizovat image tag v gitops repu (dev)
-        if: steps.meta.outputs.environment == 'dev'
-        run: |
-          git clone https://x-access-token:${{ secrets.GITOPS_REPO_TOKEN }}@github.com/janribka-apps/consumption-gitops.git gitops
-          cd gitops
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          sed -i "s|newTag: .*|newTag: ${{ steps.meta.outputs.image_tag }}|" apps/api/overlays/dev/kustomization.yaml
-          if git diff --quiet; then
-            echo "Tag se nezmenil, nic k commitnuti."
-            exit 0
-          fi
-          git add apps/api/overlays/dev/kustomization.yaml
-          git commit -m "Deploy api ${{ steps.meta.outputs.image_tag }} to dev"
-          git push
+      - name: Create the tag and the GitHub Release
+        if: steps.next.outputs.version != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: $SEMANTIC_RELEASE
 
-      # Az bude existovat apps/api/overlays/prod, pridame stejny krok
-      # podmineny na steps.meta.outputs.environment == 'prod'.
+  deploy-dev:
+    name: Deploy to dev
+    needs: release
+    if: needs.release.outputs.version != ''
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      version: v${{ needs.release.outputs.version }}
+    secrets: inherit

@@ -31,6 +31,9 @@ local environment is Docker Compose in `docker/` ([DOCKER_COMMANDS.md](DOCKER_CO
 - PR title in Conventional Commits: `<type>(<optional scope>): <summary>`, type one of `feat`, `fix`, `docs`, `test`,
   `ci`, `refactor`, `perf`, `chore`, `revert`, `build`; `!` before `:` marks a breaking change. PRs are squash-merged,
   so the title becomes the commit on `main`.
+- The PR title also decides the release (semantic-release, [.releaserc.json](.releaserc.json)): `feat` → minor;
+  `fix`, `perf`, `refactor`, `build`, `revert`, `chore(deps)` → patch; `!` → major; `docs`, `test`, `ci` and other
+  `chore` → no release. Never create tags, releases or a changelog by hand.
 - Issue title: a plain sentence that describes the problem or task, without a type or area prefix (the labels carry
   them).
 - Every PR and issue gets one `typ:` and one `oblast:` label; set them when you create it

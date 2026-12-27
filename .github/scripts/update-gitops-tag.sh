@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Sets the image tag of the api app in one overlay of the consumption-gitops repo.
-# Usage: GITOPS_REPO_TOKEN=... update-gitops-tag.sh <environment> <image_tag>
+# Usage: GITOPS_TOKEN=... update-gitops-tag.sh <environment> <image_tag>
 set -euo pipefail
 
 ENVIRONMENT="${1:?environment is required}"
 TAG="${2:?image tag is required}"
-: "${GITOPS_REPO_TOKEN:?GITOPS_REPO_TOKEN is required}"
+: "${GITOPS_TOKEN:?GITOPS_TOKEN is required}"
 
 KUSTOMIZATION="apps/api/overlays/${ENVIRONMENT}/kustomization.yaml"
 WORKDIR="$(mktemp -d)"
 
-git clone --quiet "https://x-access-token:${GITOPS_REPO_TOKEN}@github.com/janribka-apps/consumption-gitops.git" "$WORKDIR"
+git clone --quiet "https://x-access-token:${GITOPS_TOKEN}@github.com/janribka-apps/consumption-gitops.git" "$WORKDIR"
 cd "$WORKDIR"
 git config user.name "github-actions[bot]"
 git config user.email "github-actions[bot]@users.noreply.github.com"

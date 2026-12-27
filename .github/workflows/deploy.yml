@@ -71,5 +71,5 @@ jobs:
 
       - name: Update the image tag in the gitops repo
         env:
-          GITOPS_REPO_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
+          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
         run: bash .github/scripts/update-gitops-tag.sh "${{ inputs.environment }}" "${{ steps.image.outputs.tag }}"

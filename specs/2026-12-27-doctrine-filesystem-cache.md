@@ -5,8 +5,8 @@ API cache change → migration Job → API on DB user `app` → docs.
 
 ## Goal
 
-Doctrine metadata and query caches no longer use Redis. Metadata is warmed into the image at build time, so a broken
-entity mapping fails the build and the API (and the future migration Job) need no Redis for Doctrine. Redis keeps only
+Doctrine metadata and query caches no longer use Redis. Metadata is warmed into the image at build time, so a mapping
+Doctrine cannot load fails the build and the API (and the future migration Job) need no Redis for Doctrine. Redis keeps only
 data the code caches explicitly.
 
 ## Scope
@@ -19,8 +19,9 @@ data the code caches explicitly.
 - Dev: everything in `ArrayAdapter` (no stale metadata locally).
 - `serverVersion` `8.4.13` in the DBAL connection, so loading metadata needs no DB connection. It must be updated with
   every MySQL upgrade (image in consumption-gitops `apps/mysql`).
-- New command `cache:warmup`: loads all metadata through `SchemaValidator::validateMapping()` and fails on mapping
-  errors.
+- New command `cache:warmup`: loads all metadata (`getAllMetadata()`); a mapping Doctrine cannot load fails it.
+  Strict validation (`SchemaValidator::validateMapping()`) found 19 existing findings, so it waits for issue #151,
+  which must be fixed before production (stage 6) and then switches the warm-up to strict validation.
 - `Dockerfile.prod` runs the warm-up in the runtime stage as `www-data` and fails if the cache directory is empty.
 - Redis: one lazy `\Redis` connection; rate limiter uses namespace `limiter`, the PSR-16 cache namespace `app`.
   Nothing in Redis is cleared on deploy.

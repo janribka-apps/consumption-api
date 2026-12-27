@@ -50,4 +50,5 @@ App code is in `src/api/app` (namespace `JR\Tracker\`), config and routes in `sr
 
 - Schema changes only via a Doctrine migration (`php tracker migrations:diff` / `migrations:migrate`, see
   `MIGRATIONS.md`); never edit an existing migration, never change the schema by hand.
-- Entity changes (see `code-style.md`) and the migration go together.
+- Entity changes (see `code-style.md`) and the migration go together. Migration rules (forward-only,
+  expand/contract, rollback): `migrations.md`.

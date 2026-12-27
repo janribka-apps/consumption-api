@@ -3,14 +3,13 @@ name: PR checks
 # Checks the PR title (Conventional Commits; semantic-release reads it from the squash
 # commit) and keeps the labels in line with it. Labels are set and checked in the same
 # job: a label added with GITHUB_TOKEN does not start a new workflow run.
+# No concurrency cancelling: a cancelled run leaves a cancelled required check that blocks
+# the merge. Runs can therefore finish in any order, so the title and labels are read live
+# from the API, never from the event payload.
 on:
   pull_request:
     branches: [main]
     types: [opened, edited, reopened, synchronize, labeled, unlabeled]
-
-concurrency:
-  group: pr-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 permissions:
   pull-requests: write
@@ -31,7 +30,10 @@ jobs:
             };
             const DEFAULT_AREA = 'oblast:api';
 
-            const pr = context.payload.pull_request;
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: context.payload.pull_request.number,
+            });
             const type = /^(\w+)(?:\([\w./-]+\))?!?: \S/.exec(pr.title)?.[1];
             if (!Object.hasOwn(TYPE_LABELS, type ?? '')) {
               core.setFailed(

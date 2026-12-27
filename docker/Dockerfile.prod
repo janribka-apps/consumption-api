@@ -23,15 +23,12 @@ ENV APP_VERSION=${APP_VERSION}
 # is rebuilt upstream (otherwise the Trivy scan in CI fails on fixed CVEs).
 RUN apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-    libpng-dev \
     libonig-dev \
     libxml2-dev \
-    libzip-dev \
-    unzip \
-    && docker-php-ext-install pdo_mysql mysqli mbstring exif pcntl bcmath gd opcache zip \
+    && docker-php-ext-install pdo_mysql mysqli mbstring exif pcntl bcmath opcache \
     && pecl install redis \
     && docker-php-ext-enable redis \
-    && apt-get purge -y --auto-remove libpng-dev libonig-dev libxml2-dev libzip-dev unzip \
+    && apt-get purge -y --auto-remove libonig-dev libxml2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 COPY docker/prod/opcache.ini "${PHP_INI_DIR}/conf.d/opcache.ini"

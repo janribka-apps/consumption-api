@@ -71,6 +71,8 @@ use Slim\Factory\AppFactory;
 use Slim\Interfaces\RouteParserInterface;
 use Slim\Views\Twig;
 use Symfony\Bridge\Twig\Mime\BodyRenderer;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\Cache\Adapter\PhpFilesAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\Mailer\Mailer;
@@ -111,13 +113,23 @@ return [
     #endregion
 
     #region Database
-  EntityManagerInterface::class => function (Config $config, RedisAdapter $redisAdapter) {
+  EntityManagerInterface::class => function (Config $config) {
+    $devMode = $config->get('doctrine.dev_mode');
+
+    // Always pass a cache: without one, ORMSetup picks APCu/Memcached/Redis on 127.0.0.1 outside dev mode.
+    // The in-memory adapter stays as the result cache, which the code does not use yet.
     $ormConfig = ORMSetup::createAttributeMetadataConfiguration(
       $config->get('doctrine.entity_dir'),
-      $config->get('doctrine.dev_mode'),
+      $devMode,
       null,
-      $redisAdapter,
+      new ArrayAdapter(),
     );
+
+    if (!$devMode) {
+      // Append-only: the metadata files are written once by cache:warmup during the image build.
+      $ormConfig->setMetadataCache(new PhpFilesAdapter('', 0, $config->get('doctrine.metadata_cache_dir'), true));
+      $ormConfig->setQueryCache(new PhpFilesAdapter('', 0, $config->get('doctrine.query_cache_dir')));
+    }
 
     $ormConfig->enableNativeLazyObjects(true);
 
@@ -189,9 +201,9 @@ return [
     RequestValidatorFactory::class
   ),
   ResponseFactoryInterface::class => fn(App $app) => $app->getResponseFactory(),
-  RateLimiterFactory::class => fn(RedisAdapter $redisAdapter, Config $config) => new RateLimiterFactory(
+  RateLimiterFactory::class => fn(Redis $redis, Config $config) => new RateLimiterFactory(
     $config->get('limiter'),
-    new CacheStorage($redisAdapter)
+    new CacheStorage(new RedisAdapter($redis, 'limiter'))
   ),
   AuthStrategyFactoryInterface::class => fn(ContainerInterface $container) => $container->get(
     AuthStrategyFactory::class
@@ -304,8 +316,8 @@ return [
   },
   BodyRendererInterface::class => fn(Twig $twig) => new BodyRenderer($twig->getEnvironment()),
   RouteParserInterface::class => fn(App $app) => $app->getRouteCollector()->getRouteParser(),
-  CacheInterface::class => fn(RedisAdapter $redisAdapter) => new Psr16Cache($redisAdapter),
-  RedisAdapter::class => function (Config $config) {
+  CacheInterface::class => fn(Redis $redis) => new Psr16Cache(new RedisAdapter($redis, 'app')),
+  Redis::class => function (Config $config) {
     $redis = new Redis();
     $config = $config->get('redis');
 
@@ -315,7 +327,7 @@ return [
       $redis->auth($config['password']);
     }
 
-    return new RedisAdapter($redis);
+    return $redis;
   },
 
   #endregion

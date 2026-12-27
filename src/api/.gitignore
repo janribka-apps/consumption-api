@@ -3,3 +3,5 @@
 
 # Testing
 .phpunit.result.cache
+# Doctrine metadata cache (warmed in the prod image)
+/var

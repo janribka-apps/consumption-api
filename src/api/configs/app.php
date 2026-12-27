@@ -40,7 +40,11 @@ return [
   'password_reset_callback_url' => $_ENV['PASSWORD_RESET_CALLBACK_URL'] ?? '',
   'doctrine' => [
     'dev_mode' => AppEnvironmentEnum::isDevelopment($appEnv),
-    'cache_dir' => STORAGE_PATH . '/cache/doctrine',
+    // Warmed into the image at build time (cache:warmup) and read-only at runtime. Must stay outside STORAGE_PATH,
+    // which is an emptyDir in k8s and would hide the warmed files.
+    'metadata_cache_dir' => CACHE_PATH . '/doctrine/metadata',
+    // DQL cannot be warmed ahead, so parsed queries are cached per pod in the writable temp dir.
+    'query_cache_dir' => sys_get_temp_dir() . '/doctrine-query',
     'entity_dir' => [APP_PATH . '/Entity'],
     'connection' => [
       'driver' => $_ENV['DB_DRIVER'] ?? 'pdo_mysql',
@@ -49,6 +53,9 @@ return [
       'dbname' => $_ENV['DB_NAME'],
       'user' => $_ENV['DB_USER'],
       'password' => $_ENV['DB_PASS'],
+      // Explicit version, so loading metadata (build-time warm-up) needs no DB connection. Keep it equal to the MySQL
+      // image in consumption-gitops (apps/mysql) and update it with every MySQL upgrade.
+      'serverVersion' => '8.4.13',
     ],
   ],
   'token' => [

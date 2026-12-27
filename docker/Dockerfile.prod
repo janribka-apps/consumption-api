@@ -38,9 +38,19 @@ COPY docker/prod/fpm-ping.conf /usr/local/etc/php-fpm.d/zz-ping.conf
 WORKDIR /var/www/html/api
 
 COPY --from=build --chown=www-data:www-data /app .
-RUN mkdir -p storage/logs && chown www-data:www-data storage/logs
+RUN mkdir -p storage/logs var/cache && chown www-data:www-data storage/logs var/cache
 
 USER www-data
+
+# Doctrine metadata cache se plni uz pri buildu (read-only za behu, mimo storage/,
+# ktery v k8s prekryva emptyDir). Rozbity mapping entit tak shodi build, ne bezici
+# API. Nepotrebuje DB (serverVersion v configu) ani Redis; APP_NAME je jedina
+# promenna, bez ktere config spadne. Warningy o chybejicich env promennych se
+# potlaci, chyby jdou na stderr (ne do storage/logs v image). Kontrola souboru
+# chyti tichou chybu zapisu (cache adapter ji jen zaloguje).
+RUN APP_NAME=build php -d error_log=/dev/stderr -d "error_reporting=E_ALL & ~E_WARNING" \
+    tracker cache:warmup \
+    && test -n "$(find var/cache/doctrine/metadata -type f -print -quit)"
 
 EXPOSE 9000
 

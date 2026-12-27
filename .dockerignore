@@ -11,3 +11,4 @@ src/api/storage/clockwork/
 src/api/storage/cache/*
 !src/api/storage/cache/.gitignore
 src/api/.phpunit.result.cache
+src/api/var/

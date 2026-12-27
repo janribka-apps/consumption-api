@@ -57,5 +57,6 @@ frontmatter). Edit the rule text in `ai/rules/`, never in `.claude/rules/`.
 | [ai/rules/code-style.md](ai/rules/code-style.md)                   | `src/api/**/*.php`      | formatting, naming, comments, entities, known flaws |
 | [ai/rules/errors-validation.md](ai/rules/errors-validation.md)     | `app/RequestValidator/`, `Controller/`, `Service/`, `Middleware/`, `Exception/` | validators, exceptions, error keys |
 | [ai/rules/testing.md](ai/rules/testing.md)                         | `src/api/test/**`       | PHPUnit conventions                                 |
+| [ai/rules/migrations.md](ai/rules/migrations.md)                   | `src/api/migrations/**`, `app/Entity/` | forward-only, expand/contract, rollback |
 
 If rules conflict, [ai/rules/simplicity.md](ai/rules/simplicity.md) priority order decides logic and structure.

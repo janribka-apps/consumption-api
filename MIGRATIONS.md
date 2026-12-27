@@ -7,9 +7,9 @@ This document focuses exclusively on managing database schema changes using Doct
 | Prostředí | Jak | Poznámka |
 |---|---|---|
 | Lokálně (Docker Compose) | `docker compose exec app ...` | appka běží ze zdrojáků, filesystem je zapisovatelný |
-| k3s dev/prod | `kubectl exec ...` | appka běží z Docker image, **`readOnlyRootFilesystem: true`** — příkazy, co jen čtou/mění databázi, fungují; příkazy, co **zapisují nové soubory** (`migrations:diff`, `migrations:generate`), tam nejdou |
+| k3s dev/prod | automaticky při nasazení (migrate Job); ručně jen čtecí příkazy přes `kubectl exec` | API běží jako DB uživatel `app` a z Docker image s **`readOnlyRootFilesystem: true`**, viz [Na serveru](#na-serveru-k3s-devprod) |
 
-**Nové migrace se vždy vytváří jen lokálně** (`migrations:diff`/`migrations:generate`), commitnou do gitu a nasadí se normálně přes Docker image/CI — ne přímo na serveru. Na serveru se migrace jen **spouští** (`migrations:migrate` apod.), nikdy negeneruje.
+**Nové migrace se vždy vytváří jen lokálně** (`migrations:diff`/`migrations:generate`), commitnou do gitu a nasadí se normálně přes Docker image/CI — ne přímo na serveru. Na serveru je při nasazení spouští migrate Job, nikdy se tam negenerují ani nespouštějí ručně.
 
 ---
 
@@ -37,7 +37,7 @@ sudo docker compose exec app php tracker migrations:migrate
 
 ### Execute specific migration
 
-Manually run a single migration version up or down.
+Manually run a single migration version up or down (locally only). New migrations throw in `down()` (forward-only, see [Na serveru](#na-serveru-k3s-devprod)), so `--down` works only for the old ones.
 
 ```bash
 sudo docker compose exec app php tracker migrations:execute Version20260126203937 --down
@@ -100,31 +100,46 @@ sudo docker compose exec app php tracker migrations:sync-metadata-storage
 
 ## Na serveru (k3s dev/prod)
 
-Stejné příkazy, jen `docker compose exec app` nahradíš `kubectl exec` do běžícího Podu.
-Namespace je `consumption-dev` (nebo `consumption-prod`, až bude existovat), kontejner
-uvnitř Podu se jmenuje `app`.
+Na serveru se migrace spouštějí **samy při každém nasazení**. Job `api-migrate` (ArgoCD PreSync
+hook v `consumption-gitops`, `apps/api/base/migrate-job.yaml`) běží s novým image jako DB
+uživatel `migrator` ještě předtím, než ArgoCD nasadí nové API:
+
+1. zjistí, jestli čekají migrace (`migrations:up-to-date`),
+2. jen když ano, udělá šifrovanou zálohu databáze (podsložka `premigrate/` u záloh),
+3. spustí `migrations:migrate`.
+
+Když Job selže, nasazení se zastaví a dál běží staré API. Job se nikdy neopakuje sám (migrace
+nejsou transakční). Kontrola po nasazení a postup po chybě jsou v consumption-gitops
+[`docs/DATABASE.md`](https://github.com/janribka-apps/consumption-gitops/blob/main/docs/DATABASE.md)
+sekce 9.10.
+
+Běžící API se připojuje jako `app` (jen `SELECT, INSERT, UPDATE, DELETE`), takže z podu API jdou
+jen čtecí příkazy:
 
 ```bash
-kubectl exec -n consumption-dev -it deploy/api -c app -- php tracker migrations:migrate
-kubectl exec -n consumption-dev -it deploy/api -c app -- php tracker migrations:status
-kubectl exec -n consumption-dev -it deploy/api -c app -- php tracker migrations:current
-kubectl exec -n consumption-dev -it deploy/api -c app -- php tracker migrations:execute Version20260126203937 --down
+sudo kubectl -n consumption-dev exec deploy/api -c app -- php tracker migrations:status
+sudo kubectl -n consumption-dev exec deploy/api -c app -- php tracker migrations:current
+sudo kubectl -n consumption-dev exec deploy/api -c app -- php tracker migrations:list
 ```
 
-> ⚠️ **`migrations:diff` a `migrations:generate` na serveru nepůjdou** —
-> `readOnlyRootFilesystem: true` na `app` kontejneru zabraňuje zápisu nového souboru
-> migrace kamkoliv do image. To je záměr, ne chyba: nová migrace vzniká lokálně, jde
-> do gitu jako součást appky, a na server se dostane přes normální nasazení (build →
-> image → deploy), ne ručním zásahem na produkčním kontejneru.
+> ⚠️ `migrations:migrate` ani `migrations:execute` (`--up`/`--down`) na serveru ručně
+> nespouštěj: migrace patří do migrate Jobu (záloha, uživatel `migrator`, zastavení nasazení
+> při chybě). `migrations:diff` a `migrations:generate` tam nejdou vůbec
+> (`readOnlyRootFilesystem: true`): nová migrace vzniká lokálně a na server se dostane jen
+> normálním nasazením (build → image → deploy).
 
-### Doporučený postup pro novou migraci
+### Postup pro novou migraci
 
-1. Lokálně: `docker compose exec app php tracker migrations:diff`, zkontroluj vygenerovanou SQL
-2. Commitni migraci do gitu, PR do `develop`
-3. Appka se automaticky nasadí do dev (viz `CONTRIBUTING.md`) — **migrace se ale nespustí sama**, appka jen běží s novým kódem
-4. Spusť migraci ručně proti dev databázi (příkaz výše)
-5. Ověř appku, pak stejný postup zopakuj pro produkci (až bude existovat) — vlastní databáze, vlastní spuštění migrace, nikdy sdílené s dev
+Pravidla jsou v [`ai/rules/migrations.md`](ai/rules/migrations.md).
 
-> Proč se migrace nespouští automaticky při deployi? Schéma databáze je citlivá operace
-> (nevratná bez zálohy) — chceme mít vždy vědomou kontrolu nad tím, kdy přesně se spustí,
-> ne že se to stane jako vedlejší efekt běžného nasazení kódu.
+1. Lokálně `docker compose exec app php tracker migrations:diff`, zkontroluj vygenerovanou SQL.
+2. Obsah `down()` nahraď `$this->throwIrreversibleMigrationException();`. Migrace jsou jen
+   dopředné, `down()` se nikde nasazeném nespouští.
+3. Rozbíjející změnu (přejmenování, smazání, změna typu, nový `NOT NULL` bez výchozí hodnoty)
+   rozděl do víc verzí (expand/contract): migrace běží ještě se starým API a rollback schéma
+   nevrací, takže stará verze API musí s novým schématem fungovat.
+4. PR do `main` s typem, který vydá verzi (`feat`, `fix`, …, viz `CONTRIBUTING.md`). Po merge
+   se verze nasadí do dev a migraci spustí migrate Job.
+5. Ověř Job a appku (DATABASE sekce 9.10, „Kontrola po nasazení“).
+6. Rollback = nasadit předchozí verzi (workflow **Deploy**, jen `v0.4.5` a novější). Schéma
+   zůstane nové; starší image novější migrace nehlásí jako čekající, Job nic neudělá.

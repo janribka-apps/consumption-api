@@ -73,12 +73,16 @@ v gitops overlayi (ConfigMap, SealedSecret).
 
 - **Dev:** automaticky po každé nové verzi (CI volá workflow `deploy.yml`).
 - **Ručně a rollback:** Actions → **Deploy** → Run workflow → prostředí a verze (např.
-  `v0.4.3`). Starší verze = rollback. Z terminálu:
-  `gh workflow run deploy.yml -f environment=dev -f version=v0.4.3`.
+  `v0.4.5`). Starší verze = rollback, jen na `v0.4.5` a novější (starší image potřebují
+  Redis pro cache Doctrine, migrate Job ho nemá). Z terminálu:
+  `gh workflow run deploy.yml -f environment=dev -f version=v0.4.5`.
 - Workflow ověří, že verze i její image existují, a zapíše tag image do
   `apps/api/overlays/<prostředí>/kustomization.yaml` v `consumption-gitops`; ArgoCD ho
   do pár minut nasadí. Každé nasazení je vidět v GitHubu v záložce **Deployments**
   (GitHub Environments). Záznam znamená "zapsáno do gitops", ne "běží" — GitHub na
   ArgoCD nedosáhne, stav ověříš v ArgoCD.
+- **Migrace databáze** spustí při každém nasazení migrate Job ještě před novým API (když čekají,
+  nejdřív záloha, pak `migrations:migrate`). Když selže, nasazení se zastaví a běží dál staré API. Viz
+  [`MIGRATIONS.md`](MIGRATIONS.md).
 - **Prod:** zatím neexistuje; volba `prod` přibude spolu s `overlays/prod/` (viz
   `DEPLOYMENT_GUIDE.md` sekce 7).

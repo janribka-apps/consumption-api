@@ -72,6 +72,8 @@ sudo docker compose exec app php tracker migrations:migrate
 sudo docker compose exec app php tracker migrations:status
 ```
 
+On the server (k3s) migrations run automatically on every deploy (migrate Job, before the new API starts); do not run them by hand there.
+
 See the documentation file for more details and additional commands.
 
 ## Running Fixtures

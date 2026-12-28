@@ -1,0 +1,43 @@
+version: 2
+
+# Version updates (security updates use the same settings once they are enabled in the repo settings).
+# Titles must pass the PR title check: "chore(deps)" for runtime dependencies (semantic-release: patch),
+# "chore(deps-dev)" for dev dependencies and "ci(deps)" for CI tooling (no release). Labels are set here because
+# Dependabot PRs get a read-only token, so the PR check can't add them.
+updates:
+  - package-ecosystem: composer
+    directory: /src/api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    labels: [typ:uklid, oblast:api]
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
+    labels: [typ:uklid, oblast:api]
+
+  - package-ecosystem: npm
+    directory: /.github/release
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope
+    labels: [typ:ukol, oblast:api]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope
+    labels: [typ:ukol, oblast:api]

@@ -28,8 +28,9 @@ workflow Deploy (rucne)       → libovolna verze do libovolneho prostredi (i ro
   `main`. CI (testy, PHPStan, Docker build test) proběhne na PR, appka se ale nikam
   nenasazuje.
 - **Název PR** je ve formátu Conventional Commits (`fix(auth): popis`), PR se merguje
-  jen squashem a název se stane commitem v `main`. Workflow `pr-checks.yml` název
-  zkontroluje a doplní labely: `typ:` podle typu (`feat`, `perf` → `typ:funkce`; `fix`,
+  jen squashem a název se stane commitem v `main`. Sdílená kontrola `pr / PR title + labels`
+  (workflow `pr-title-labels.yml`, volá `pr-title-labels.yml@v1` z repa `janribka-apps/.github`)
+  název zkontroluje a doplní labely: `typ:` podle typu (`feat`, `perf` → `typ:funkce`; `fix`,
   `revert` → `typ:chyba`; `refactor`, `chore` → `typ:uklid`; `docs`, `test`, `ci`,
   `build` → `typ:ukol`) a `oblast:api`, pokud chybí (`oblast:admin` pro admin endpointy).
   Název PR zároveň určuje, jestli a jaká vznikne verze (viz níže).

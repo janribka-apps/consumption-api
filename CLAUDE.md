@@ -31,8 +31,10 @@ Branch prefixes, PR and issue titles and the `typ:` labels follow my global rule
 `gh api repos/janribka-apps/claude-config/contents/CLAUDE.md -H "Accept: application/vnd.github.raw"`. This repo adds:
 
 - `oblast:` labels: `oblast:api` (default), `oblast:admin` for admin endpoints.
-- [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml) checks the PR title, sets the `typ:` label that
-  matches it (and `oblast:api` if no `oblast:` label is set) and fails if a label is missing.
+- [.github/workflows/pr-title-labels.yml](.github/workflows/pr-title-labels.yml) calls the shared check
+  `janribka-apps/.github/.github/workflows/pr-title-labels.yml@v1` (required check `pr / PR title + labels`): it checks
+  the PR title, sets the `typ:` label that matches it (and `oblast:api` if no `oblast:` label is set) and fails if a
+  label is missing.
 - The PR title also decides the release (semantic-release, [.releaserc.json](.releaserc.json)): `feat` → minor;
   `fix`, `perf`, `refactor`, `build`, `revert`, `chore(deps)` → patch; `!` → major; `docs`, `test`, `ci` and other
   `chore` → no release. Never create tags, releases or a changelog by hand.

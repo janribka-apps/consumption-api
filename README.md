@@ -102,7 +102,7 @@ environment with real data you want to keep.
 
 - Docker & Docker Compose
 - Git
-- Node.js 18+ (for frontend)
+- Node.js 26 for the frontend and the release tooling (version in `.nvmrc`)
 - Composer (for backend, runs in Docker)
 
 ### Quick Start

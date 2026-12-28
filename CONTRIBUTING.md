@@ -66,6 +66,12 @@ Verze semantic-release a jeho pluginů (včetně všech závislostí) jsou přip
 přes `npm ci`. Aktualizace: v `.github/release` spusť
 `npm install --ignore-scripts <balíček>@<verze>` a commitni `package.json` i lockfile.
 
+Release job běží na Node.js podle [`.nvmrc`](.nvmrc) (jediný zdroj verze, teď `26`). `engines.node` v
+`.github/release/package.json` s ní musí souhlasit (CI to kontroluje v jobu `Test + Lint + Static Analysis`)
+a `engine-strict` v `.github/release/.npmrc` zastaví `npm` s chybou `EBADENGINE`, když lokálně běží jiná
+major verze; přepni ji přes `nvm use` nebo `fnm use` v kořeni repa. Nová verze Node: změň `.nvmrc` a
+`engines.node`.
+
 ## Nasazování
 
 Image se staví jednou a stejný image jde do všech prostředí; liší se jen konfigurace

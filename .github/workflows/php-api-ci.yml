@@ -39,6 +39,16 @@ jobs:
       - name: Checkout kódu
         uses: actions/checkout@v4
 
+      # .nvmrc is the only source of the Node version (used by the release job); engines.node must match it.
+      - name: Node version matches .nvmrc
+        run: |
+          node_major=$(tr -d '[:space:]' < .nvmrc)
+          engines=$(jq -r .engines.node .github/release/package.json)
+          if [ "$engines" != ">=$node_major <$((node_major + 1))" ]; then
+            echo "::error file=.github/release/package.json::engines.node '$engines', expected '>=$node_major <$((node_major + 1))' (from .nvmrc)"
+            exit 1
+          fi
+
       - name: Nastavení PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -143,7 +153,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: .github/release/package-lock.json
 

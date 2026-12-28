@@ -148,6 +148,27 @@ Each repository contains its own detailed README with specific setup instruction
 - MySQL available on `localhost:3306`
 - See `consumption-api/README.md` for details
 
+#### Logs
+
+The API logs through `LoggerService`. Three environment variables control it (local: `src/api/.env`, servers: the
+Kubernetes ConfigMap):
+
+| Variable     | Values                               | Default                                 |
+| ------------ | ------------------------------------ | --------------------------------------- |
+| `LOG_LEVEL`  | `debug`, `info`, `warning`, `error`  | `info`                                  |
+| `LOG_FORMAT` | `json`, `text`                       | `json`                                  |
+| `LOG_FILE`   | path, a relative one from `src/api`  | empty = container output (stderr)       |
+
+On servers `LOG_FILE` must stay unset, so the logs go to the container output.
+
+Local log files are in `src/api/storage/logs`:
+
+- `app.log`: application log, with `LOG_FILE=storage/logs/app.log`
+- `php_errors.log`: PHP errors (`docker/local.ini`)
+
+After a fresh checkout make the folder writable for the container: `chmod 0777 src/api/storage/logs`. The files are not
+rotated; delete them by hand when they grow.
+
 ### Web Development
 
 - Web app runs on `http://localhost:3000`

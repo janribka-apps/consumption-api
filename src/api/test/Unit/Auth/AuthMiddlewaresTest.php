@@ -11,6 +11,7 @@ use JR\Tracker\Enum\SameSiteEnum;
 use JR\Tracker\Middleware\AuthMiddleware;
 use JR\Tracker\Middleware\RateLimitMiddleware;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\RequestServiceInterface;
 use JR\Tracker\Shared\ResponseFormatter\ResponseFormatter;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -38,6 +39,7 @@ class AuthMiddlewaresTest extends TestCase
   private RequestServiceInterface|MockObject $requestService;
   private Config|MockObject $config;
   private ResponseFormatter|MockObject $responseFormatter;
+  private LoggerServiceInterface|MockObject $loggerService;
   private RequestHandlerInterface|MockObject $handler;
   private RateLimiterFactory $rateLimiterFactory;
   private AuthMiddleware $authMiddleware;
@@ -50,6 +52,7 @@ class AuthMiddlewaresTest extends TestCase
     $this->requestService = $this->createMock(RequestServiceInterface::class);
     $this->config = $this->createMock(Config::class);
     $this->responseFormatter = $this->createMock(ResponseFormatter::class);
+    $this->loggerService = $this->createMock(LoggerServiceInterface::class);
     $this->handler = $this->createMock(RequestHandlerInterface::class);
 
     // RateLimiterFactory is final, so a real one with in-memory storage replaces Redis
@@ -69,7 +72,8 @@ class AuthMiddlewaresTest extends TestCase
       $this->requestService,
       $this->config,
       $this->rateLimiterFactory,
-      $this->responseFormatter
+      $this->responseFormatter,
+      $this->loggerService
     );
   }
 
@@ -134,6 +138,9 @@ class AuthMiddlewaresTest extends TestCase
       ->method('asJson')
       ->with($tooManyResponse, ['general' => ['tooManyRequests']])
       ->willReturn($jsonResponse);
+    $this->loggerService->expects($this->once())
+      ->method('warning')
+      ->with('Too many requests, request rejected', ['route' => self::ROUTE_NAME]);
     $this->handler->expects($this->never())->method('handle');
 
     $result = $this->rateLimitMiddleware->process($request, $this->handler);

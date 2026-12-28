@@ -18,6 +18,7 @@ use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Service\Contract\AuthServiceInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\SessionServiceInterface;
 use JR\Tracker\Service\Contract\TokenServiceInterface;
 use JR\Tracker\Service\Contract\VerifyEmailServiceInterface;
@@ -36,6 +37,7 @@ class AuthService implements AuthServiceInterface
     private readonly SessionServiceInterface $sessionService,
     private readonly SignUpEmail $signUpEmail,
     private readonly VerifyEmailServiceInterface $verifyEmailService,
+    private readonly LoggerServiceInterface $loggerService,
   ) {
   }
 
@@ -69,7 +71,21 @@ class AuthService implements AuthServiceInterface
     $user = $this->userRepository->getByEmail($data->email);
 
     $strategy = $this->authStrategyFactory->create($domain);
-    $strategy->verifyUser($user, $data->password);
+    $restrictedUntil = $user?->getLoginRestrictedUntil($domain);
+
+    try {
+      $strategy->verifyUser($user, $data->password);
+    } catch (ValidationException $e) {
+      $context = ['domain' => $domain->value, 'userUuid' => $user?->getUuid()];
+      $this->loggerService->warning('Login failed', $context + ['errors' => $e->errors]);
+
+      // Compared by value (!=), the dates are objects
+      if ($user?->getLoginRestrictedUntil($domain) != $restrictedUntil) {
+        $this->loggerService->warning('Login temporarily restricted after repeated failed attempts', $context);
+      }
+
+      throw $e;
+    }
 
     return $this->login($user, $data->persistLogin, $domain);
   }
@@ -143,6 +159,10 @@ class AuthService implements AuthServiceInterface
       if (!$foundToken) {
         // Clear out ALL previous refresh tokens
         $this->userRepository->deleteRefreshTokes($user->getUuid(), $domain);
+        $this->loggerService->warning('Refresh token reused, all sessions of the user in this domain were revoked', [
+          'domain' => $domain->value,
+          'userUuid' => $user->getUuid(),
+        ]);
       }
 
       $cookieConfigData = CookieConfigData::fromAuthCookieConfig($authCookieConfig);
@@ -228,6 +248,10 @@ class AuthService implements AuthServiceInterface
       // The token may outlive its user (account deleted); then there is nothing to revoke
       if ($hackedUser) {
         $this->userRepository->deleteRefreshTokes($hackedUser->getUuid(), $domain);
+        $this->loggerService->warning('Refresh token reused, all sessions of the user in this domain were revoked', [
+          'domain' => $domain->value,
+          'userUuid' => $hackedUser->getUuid(),
+        ]);
       }
 
       throw new ValidationException(['forbidden' => ['noUser']], HttpStatusCode::FORBIDDEN->value);

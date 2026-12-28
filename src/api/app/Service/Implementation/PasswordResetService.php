@@ -16,6 +16,7 @@ use JR\Tracker\Mail\PasswordResetEmail;
 use JR\Tracker\Repository\Contract\PasswordResetRepositoryInterface;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\PasswordResetServiceInterface;
 
 class PasswordResetService implements PasswordResetServiceInterface
@@ -25,13 +26,15 @@ class PasswordResetService implements PasswordResetServiceInterface
     private readonly PasswordResetEmail $passwordResetEmail,
     private readonly UserRepositoryInterface $userRepository,
     private readonly PasswordResetRepositoryInterface $passwordResetRepository,
-    private readonly HashServiceInterface $hashService
+    private readonly HashServiceInterface $hashService,
+    private readonly LoggerServiceInterface $loggerService
   ) {
   }
 
   public function attemptRequest(string $email): void
   {
     $user = $this->userRepository->getByEmail($email);
+    $this->loggerService->info('Password reset requested', ['userUuid' => $user?->getUuid()]);
 
     if (isset($user)) {
       $this->passwordResetEmail->send($user, $this->createLink(...));
@@ -52,6 +55,7 @@ class PasswordResetService implements PasswordResetServiceInterface
     }
 
     $this->resetPassword($user, $data->password, $data->token);
+    $this->loggerService->info('Password reset completed', ['userUuid' => $user->getUuid()]);
   }
 
   public function verifyToken(string $token): UserPasswordResetInterface

@@ -9,57 +9,76 @@ use JR\Tracker\Service\Contract\LoggerServiceInterface;
 
 class LoggerService implements LoggerServiceInterface
 {
-  private string $logFile;
+  private const array LEVELS = ['debug' => 0, 'info' => 1, 'warning' => 2, 'error' => 3];
+  private const int JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE;
 
   public function __construct(private readonly Config $config)
   {
-    $this->logFile = STORAGE_PATH . '/logs/app.log';
-    $this->ensureLogDirectoryExists();
   }
 
   public function error(string $message, array $context = []): void
   {
-    $this->log('ERROR', $message, $context);
+    $this->log('error', $message, $context);
   }
 
   public function warning(string $message, array $context = []): void
   {
-    $this->log('WARNING', $message, $context);
+    $this->log('warning', $message, $context);
   }
 
   public function info(string $message, array $context = []): void
   {
-    $this->log('INFO', $message, $context);
+    $this->log('info', $message, $context);
   }
 
   public function debug(string $message, array $context = []): void
   {
-    // Logovat debug pouze v development
-    if ($this->config->get('display_error_details')) {
-      $this->log('DEBUG', $message, $context);
-    }
+    $this->log('debug', $message, $context);
   }
 
+  #region Private methods
   private function log(string $level, string $message, array $context): void
   {
-    $timestamp = date('Y-m-d H:i:s');
-    $contextJson = !empty($context) ? ' ' . json_encode($context, JSON_UNESCAPED_UNICODE) : '';
-    $logMessage = "[{$timestamp}] {$level}: {$message}{$contextJson}" . PHP_EOL;
+    $minLevel = self::LEVELS[$this->config->get('logger.level')] ?? self::LEVELS['info'];
 
-    // Zapsat do souboru
-    file_put_contents($this->logFile, $logMessage, FILE_APPEND);
-
-    // Také zapsat do PHP error logu pro kritické chyby
-    if ($level === 'ERROR') {
-      error_log($message);
+    if (self::LEVELS[$level] < $minLevel) {
+      return;
     }
+
+    // Masked before encoding: in an encoded line the "n" of an escaped "\n" would be taken as a part of the email
+    $message = $this->maskEmails($message);
+    array_walk_recursive($context, function (mixed &$value): void {
+      if (is_string($value)) {
+        $value = $this->maskEmails($value);
+      }
+    });
+
+    $time = (new \DateTimeImmutable())->format(\DateTimeInterface::RFC3339_EXTENDED);
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? ['ip' => $_SERVER['REMOTE_ADDR']] : [];
+
+    $entry = $this->config->get('logger.format') === 'text'
+      ? $this->formatText($time, $level, $message, $ip + $context)
+      : json_encode(
+        ['time' => $time, 'level' => $level, 'message' => $message] + $ip + ['context' => (object) $context],
+        self::JSON_FLAGS
+      );
+
+    file_put_contents($this->config->get('logger.file'), $entry . PHP_EOL, FILE_APPEND);
   }
 
-  private function ensureLogDirectoryExists(): void
+  private function formatText(string $time, string $level, string $message, array $context): string
   {
-    $logDir = dirname($this->logFile);
-    if (!is_dir($logDir)) {
-      mkdir($logDir, 0755, true);
-    }
+    $trace = isset($context['trace']) ? PHP_EOL . $context['trace'] : '';
+    unset($context['trace']);
+
+    $contextJson = $context ? ' ' . json_encode($context, self::JSON_FLAGS) : '';
+
+    return "[{$time}] " . strtoupper($level) . ": {$message}{$contextJson}{$trace}";
   }
+
+  private function maskEmails(string $value): string
+  {
+    return (string) preg_replace('/' . EMAIL_MASK_REGEX . '/', '[email]', $value);
+  }
+  #endregion
 }

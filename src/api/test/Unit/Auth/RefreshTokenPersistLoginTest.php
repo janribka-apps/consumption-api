@@ -18,6 +18,7 @@ use JR\Tracker\Mail\SignUpEmail;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\SessionServiceInterface;
 use JR\Tracker\Service\Contract\TokenServiceInterface;
 use JR\Tracker\Service\Contract\VerifyEmailServiceInterface;
@@ -51,6 +52,7 @@ class RefreshTokenPersistLoginTest extends TestCase
   private SessionServiceInterface|MockObject $sessionService;
   private SignUpEmail|MockObject $signUpEmail;
   private VerifyEmailServiceInterface|MockObject $verifyEmailService;
+  private LoggerServiceInterface|MockObject $loggerService;
   private AuthService $authService;
 
   private TokenConfig $tokenConfig;
@@ -71,6 +73,7 @@ class RefreshTokenPersistLoginTest extends TestCase
     $this->sessionService = $this->createMock(SessionServiceInterface::class);
     $this->signUpEmail = $this->createMock(SignUpEmail::class);
     $this->verifyEmailService = $this->createMock(VerifyEmailServiceInterface::class);
+    $this->loggerService = $this->createMock(LoggerServiceInterface::class);
 
     $this->authService = new AuthService(
       $this->userRepository,
@@ -80,7 +83,8 @@ class RefreshTokenPersistLoginTest extends TestCase
       $this->authStrategyFactory,
       $this->sessionService,
       $this->signUpEmail,
-      $this->verifyEmailService
+      $this->verifyEmailService,
+      $this->loggerService
     );
 
     $this->tokenConfig = new TokenConfig(

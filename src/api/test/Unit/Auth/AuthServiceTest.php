@@ -18,6 +18,7 @@ use JR\Tracker\Mail\SignUpEmail;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\SessionServiceInterface;
 use JR\Tracker\Service\Contract\TokenServiceInterface;
 use JR\Tracker\Service\Contract\VerifyEmailServiceInterface;
@@ -42,6 +43,7 @@ class AuthServiceTest extends TestCase
   private SessionServiceInterface|MockObject $sessionService;
   private SignUpEmail|MockObject $signUpEmail;
   private VerifyEmailServiceInterface|MockObject $verifyEmailService;
+  private LoggerServiceInterface|MockObject $loggerService;
   private AuthService $authService;
 
   protected function setUp(): void
@@ -54,6 +56,7 @@ class AuthServiceTest extends TestCase
     $this->sessionService = $this->createMock(SessionServiceInterface::class);
     $this->signUpEmail = $this->createMock(SignUpEmail::class);
     $this->verifyEmailService = $this->createMock(VerifyEmailServiceInterface::class);
+    $this->loggerService = $this->createMock(LoggerServiceInterface::class);
 
     $this->authService = new AuthService(
       $this->userRepository,
@@ -63,7 +66,8 @@ class AuthServiceTest extends TestCase
       $this->authStrategyFactory,
       $this->sessionService,
       $this->signUpEmail,
-      $this->verifyEmailService
+      $this->verifyEmailService,
+      $this->loggerService
     );
   }
 
@@ -111,6 +115,12 @@ class AuthServiceTest extends TestCase
     $this->userRepository->expects($this->once())
       ->method('deleteRefreshTokes')
       ->with(self::UUID, DomainContextEnum::WEB);
+    $this->loggerService->expects($this->once())
+      ->method('warning')
+      ->with(
+        'Refresh token reused, all sessions of the user in this domain were revoked',
+        ['domain' => 'web', 'userUuid' => self::UUID]
+      );
 
     $result = $this->authService->attemptLogin(new LoginUserData(self::EMAIL, 'Password123', false), DomainContextEnum::WEB);
 
@@ -133,6 +143,48 @@ class AuthServiceTest extends TestCase
     $this->assertSame(self::EMAIL, $result['email']);
   }
 
+  #[TestDox('AuthService: attemptLogin of an unknown account logs the failed login with a null UUID and rethrows')]
+  public function testAttemptLoginOfUnknownAccountLogsFailure(): void
+  {
+    $this->stubFailingStrategy();
+    $this->userRepository->method('getByEmail')->willReturn(null);
+
+    // The exact context also proves that the email is not logged
+    $this->loggerService->expects($this->once())
+      ->method('warning')
+      ->with('Login failed', [
+        'domain' => 'web',
+        'userUuid' => null,
+        'errors' => ['general' => ['invalidCredentials']],
+      ]);
+
+    $this->assertLoginRejected();
+  }
+
+  #[TestDox('AuthService: attemptLogin also logs the login restriction when the attempt triggers it')]
+  public function testAttemptLoginLogsLoginRestriction(): void
+  {
+    $this->stubFailingStrategy();
+    $user = $this->createMock(UserInterface::class);
+    $user->method('getUuid')->willReturn(self::UUID);
+    $user->method('getLoginRestrictedUntil')
+      ->with(DomainContextEnum::WEB)
+      ->willReturnOnConsecutiveCalls(null, new \DateTime('+15 minutes'));
+    $this->userRepository->method('getByEmail')->willReturn($user);
+
+    $logged = [];
+    $this->loggerService->method('warning')
+      ->willReturnCallback(function (string $message, array $context) use (&$logged): void {
+        $logged[$message] = $context;
+      });
+
+    $this->assertLoginRejected();
+
+    $restrictedMessage = 'Login temporarily restricted after repeated failed attempts';
+    $this->assertSame(['Login failed', $restrictedMessage], array_keys($logged));
+    $this->assertSame(['domain' => 'web', 'userUuid' => self::UUID], $logged[$restrictedMessage]);
+  }
+
   #[TestDox('AuthService: attemptRefreshToken with a reused token revokes all refresh tokens of its user')]
   public function testAttemptRefreshTokenReuseRevokesAllRefreshTokens(): void
   {
@@ -145,6 +197,12 @@ class AuthServiceTest extends TestCase
     $this->userRepository->expects($this->once())
       ->method('deleteRefreshTokes')
       ->with(self::UUID, DomainContextEnum::WEB);
+    $this->loggerService->expects($this->once())
+      ->method('warning')
+      ->with(
+        'Refresh token reused, all sessions of the user in this domain were revoked',
+        ['domain' => 'web', 'userUuid' => self::UUID]
+      );
 
     $this->assertRefreshForbidden('noUser');
   }
@@ -264,6 +322,31 @@ class AuthServiceTest extends TestCase
     $this->tokenService->method('createRefreshToken')->willReturn('new.refresh.token');
     $this->tokenService->method('createAccessToken')->willReturn('access.token');
     $this->sessionService->method('isActive')->willReturn(true);
+  }
+
+  private function stubFailingStrategy(): void
+  {
+    $strategy = $this->createMock(AuthStrategyInterface::class);
+    $strategy->method('verifyUser')
+      ->willThrowException(new ValidationException(
+        ['general' => ['invalidCredentials']],
+        HttpStatusCode::UNAUTHORIZED->value
+      ));
+
+    $this->authStrategyFactory->method('create')
+      ->with(DomainContextEnum::WEB)
+      ->willReturn($strategy);
+  }
+
+  private function assertLoginRejected(): void
+  {
+    try {
+      $this->authService->attemptLogin(new LoginUserData(self::EMAIL, 'WrongPassword', false), DomainContextEnum::WEB);
+      $this->fail('Expected ValidationException for a failed login');
+    } catch (ValidationException $e) {
+      $this->assertSame(HttpStatusCode::UNAUTHORIZED->value, $e->getCode());
+      $this->assertContains('invalidCredentials', $e->errors['general']);
+    }
   }
 
   /** A valid refresh JWT whose DB row is gone, i.e. a token that was already rotated or revoked. */

@@ -23,6 +23,8 @@ interface UserInterface
 
   public function getAdminLoginRestrictedUntil(): ?\DateTime;
 
+  public function getLoginRestrictedUntil(DomainContextEnum $domain): ?\DateTime;
+
   // Setters
   public function setUuid(): self;
 

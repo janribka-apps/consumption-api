@@ -6,6 +6,7 @@ namespace JR\Tracker\Middleware;
 
 use JR\Tracker\Config;
 use JR\Tracker\Enum\HttpStatusCode;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\RequestServiceInterface;
 use JR\Tracker\Shared\ResponseFormatter\ResponseFormatter;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -23,7 +24,8 @@ class RateLimitMiddleware implements MiddlewareInterface
     private readonly RequestServiceInterface $requestService,
     private readonly Config $config,
     private readonly RateLimiterFactory $rateLimiterFactory,
-    private readonly ResponseFormatter $responseFormatter
+    private readonly ResponseFormatter $responseFormatter,
+    private readonly LoggerServiceInterface $loggerService
   ) {
   }
 
@@ -35,6 +37,8 @@ class RateLimitMiddleware implements MiddlewareInterface
     $limiter = $this->rateLimiterFactory->create($route->getName() . '_' . $clientIp);
 
     if ($limiter->consume()->isAccepted() === false) {
+      $this->loggerService->warning('Too many requests, request rejected', ['route' => $route->getName()]);
+
       $response = $this->responseFactory->createResponse();
 
       return $this->responseFormatter->asJson(

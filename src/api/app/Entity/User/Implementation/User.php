@@ -125,6 +125,11 @@ class User implements UserInterface
     return $this->adminLoginRestrictedUntil;
   }
 
+  public function getLoginRestrictedUntil(DomainContextEnum $domain): ?DateTime
+  {
+    return $domain === DomainContextEnum::WEB ? $this->webLoginRestrictedUntil : $this->adminLoginRestrictedUntil;
+  }
+
   public function getCreatedAt(): \DateTimeImmutable
   {
     return $this->createdAt;

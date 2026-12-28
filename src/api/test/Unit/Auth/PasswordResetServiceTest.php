@@ -16,6 +16,7 @@ use JR\Tracker\Mail\PasswordResetEmail;
 use JR\Tracker\Repository\Contract\PasswordResetRepositoryInterface;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Implementation\PasswordResetService;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -28,6 +29,7 @@ class PasswordResetServiceTest extends TestCase
   private UserRepositoryInterface|MockObject $userRepository;
   private PasswordResetRepositoryInterface|MockObject $passwordResetRepository;
   private HashServiceInterface|MockObject $hashService;
+  private LoggerServiceInterface|MockObject $loggerService;
   private PasswordResetService $passwordResetService;
 
   protected function setUp(): void
@@ -37,13 +39,15 @@ class PasswordResetServiceTest extends TestCase
     $this->userRepository = $this->createMock(UserRepositoryInterface::class);
     $this->passwordResetRepository = $this->createMock(PasswordResetRepositoryInterface::class);
     $this->hashService = $this->createMock(HashServiceInterface::class);
+    $this->loggerService = $this->createMock(LoggerServiceInterface::class);
 
     $this->passwordResetService = new PasswordResetService(
       $this->config,
       $this->passwordResetEmail,
       $this->userRepository,
       $this->passwordResetRepository,
-      $this->hashService
+      $this->hashService,
+      $this->loggerService
     );
   }
 
@@ -116,6 +120,31 @@ class PasswordResetServiceTest extends TestCase
     $this->passwordResetService->attemptRequest($email);
   }
 
+  #[TestDox('PasswordResetService: attemptRequest logs the request of an existing user once with the user UUID')]
+  public function testAttemptRequestLogsExistingUser(): void
+  {
+    $user = $this->createMock(UserInterface::class);
+    $user->method('getUuid')->willReturn('uuid-reset-user');
+
+    $this->userRepository->method('getByEmail')->willReturn($user);
+    $this->loggerService->expects($this->once())
+      ->method('info')
+      ->with('Password reset requested', ['userUuid' => 'uuid-reset-user']);
+
+    $this->passwordResetService->attemptRequest('test@example.com');
+  }
+
+  #[TestDox('PasswordResetService: attemptRequest logs the same event with a null UUID for an unknown account')]
+  public function testAttemptRequestLogsUnknownAccount(): void
+  {
+    $this->userRepository->method('getByEmail')->willReturn(null);
+    $this->loggerService->expects($this->once())
+      ->method('info')
+      ->with('Password reset requested', ['userUuid' => null]);
+
+    $this->passwordResetService->attemptRequest('nonexistent@example.com');
+  }
+
   #[TestDox('PasswordResetService: attemptReset verifies token, hashes new password, and deletes the reset token')]
   public function testAttemptResetSuccess(): void
   {
@@ -167,6 +196,11 @@ class PasswordResetServiceTest extends TestCase
         $this->assertSame('uuid-reset-user', $idUser);
         $revokedDomains[] = $domain;
       });
+
+    // The exact context also proves that the email is not logged
+    $this->loggerService->expects($this->once())
+      ->method('info')
+      ->with('Password reset completed', ['userUuid' => 'uuid-reset-user']);
 
     $this->passwordResetService->attemptReset($data);
 

@@ -24,6 +24,11 @@ $appNameAscii = strtr(mb_strtolower($_ENV['APP_NAME'], 'UTF-8'), [
 ]);
 $appSnakeName = trim((string) preg_replace('/[^a-z0-9]+/', '_', $appNameAscii), '_');
 
+$logFile = ($_ENV['LOG_FILE'] ?? '') ?: 'php://stderr';
+if (!str_starts_with($logFile, '/') && !str_contains($logFile, '://')) {
+  $logFile = dirname(__DIR__) . '/' . $logFile;
+}
+
 
 return [
   'app_key' => $_ENV['APP_KEY'] ?? '',
@@ -33,7 +38,11 @@ return [
   'app_environment' => $appEnv,
   'display_error_details' => $boolean($_ENV['APP_DEBUG'] ?? 0),
   'log_errors' => true,
-  'log_error_details' => true,
+  'logger' => [
+    'level' => strtolower($_ENV['LOG_LEVEL'] ?? 'info'),
+    'format' => strtolower($_ENV['LOG_FORMAT'] ?? 'json'),
+    'file' => $logFile,
+  ],
   'client_app_url' => $_ENV['CLIENT_APP_URL'] ?? 'http://localhost:3005',
   'csrf_enabled' => $boolean($_ENV['CSRF_ENABLED'] ?? true),
   'verify_email_callback_url' => $_ENV['VERIFY_EMAIL_CALLBACK_URL'] ?? '',

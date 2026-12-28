@@ -10,6 +10,8 @@ use JR\Tracker\Middleware\ExposeCsrfTokenMiddleware;
 use JR\Tracker\Middleware\SessionStartMiddleware;
 use JR\Tracker\Middleware\ValidationExceptionMiddleware;
 use JR\Tracker\Middleware\VerificationExceptionMiddleware;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
+use JR\Tracker\Shared\ErrorHandler\LoggingErrorHandler;
 use Slim\App;
 
 return function (App $app) {
@@ -42,9 +44,14 @@ return function (App $app) {
     $app->add(ExposeCsrfTokenMiddleware::class);
   }
 
-  $app->addErrorMiddleware(
+  $errorMiddleware = $app->addErrorMiddleware(
     (bool) $config->get('display_error_details'),
     (bool) $config->get('log_errors'),
-    (bool) $config->get('log_error_details')
+    true
   );
+  $errorMiddleware->setDefaultErrorHandler(new LoggingErrorHandler(
+    $app->getCallableResolver(),
+    $app->getResponseFactory(),
+    $container->get(LoggerServiceInterface::class)
+  ));
 };

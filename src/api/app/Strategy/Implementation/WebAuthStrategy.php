@@ -52,7 +52,7 @@ class WebAuthStrategy implements AuthStrategyInterface
   {
     if (!isset($user)) {
       // Same bcrypt work as for an existing account, so the response time does not reveal whether it exists
-      password_verify($password, self::DUMMY_PASSWORD_HASH);
+      password_verify($password, self::DUMMY_PASSWORD_HASH); // @phpstan-ignore function.resultUnused (only for timing)
 
       throw new ValidationException(['general' => ['invalidCredentials']], HttpStatusCode::UNAUTHORIZED->value);
     }

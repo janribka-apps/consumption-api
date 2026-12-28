@@ -1,7 +1,7 @@
 name: PR title + labels (shared)
 
 # Shared check from janribka-apps/.github, pinned to a tag; move to a new tag deliberately.
-# Runs next to pr-checks.yml until the required checks are switched to "pr / PR title + labels".
+# Required status check: "pr / PR title + labels".
 on:
   pull_request:
     branches: [main]

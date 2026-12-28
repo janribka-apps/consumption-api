@@ -1,0 +1,17 @@
+name: PR title + labels (shared)
+
+# Shared check from janribka-apps/.github, pinned to a tag; move to a new tag deliberately.
+# Runs next to pr-checks.yml until the required checks are switched to "pr / PR title + labels".
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  pr:
+    uses: janribka-apps/.github/.github/workflows/pr-title-labels.yml@v1
+    with:
+      default-area: oblast:api

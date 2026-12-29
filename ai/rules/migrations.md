@@ -30,9 +30,10 @@ rollback keeps the new schema.
 
 ## Rollback
 
-- Rollback = revert the API image tag in consumption-gitops. There are no down migrations.
-- Roll back only to a version that has the migrate Job setup (API `v0.4.5` or later). Older images need Redis for
-  the Doctrine cache, and the Job has no Redis.
+- Rollback = deploy an older release with the Deploy workflow, which sets the API image tag in consumption-gitops
+  (procedure: consumption-gitops `docs/DATABASE.md` section 9.10). There are no down migrations.
+- Roll back only to API `v0.5.0` or later (the Deploy workflow refuses older versions): older versions don't log
+  structured JSON and could write passwords into error output, which Alloy ships to VictoriaLogs.
 - An older image doesn't see newer migrations as pending, so the Job does nothing on rollback.
 
 ## Code review

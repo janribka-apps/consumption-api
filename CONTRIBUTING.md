@@ -80,9 +80,11 @@ v gitops overlayi (ConfigMap, SealedSecret).
 
 - **Dev:** automaticky po každé nové verzi (CI volá workflow `deploy.yml`).
 - **Ručně a rollback:** Actions → **Deploy** → Run workflow → prostředí a verze (např.
-  `v0.4.5`). Starší verze = rollback, jen na `v0.4.5` a novější (starší image potřebují
-  Redis pro cache Doctrine, migrate Job ho nemá). Z terminálu:
-  `gh workflow run deploy.yml -f environment=dev -f version=v0.4.5`.
+  `0.5.0` nebo `v0.5.0`, bez hashe commitu). Starší verze = rollback, jen na `v0.5.0`
+  a novější; starší workflow odmítne (neloguje v JSON a do chybových výpisů mohla zapsat hesla,
+  která by Alloy poslal do VictoriaLogs). Postup a kontroly: consumption-gitops
+  `docs/DATABASE.md` sekce 9.10. Z terminálu:
+  `gh workflow run deploy.yml -f environment=dev -f version=v0.5.0`.
 - Workflow ověří, že verze i její image existují, a zapíše tag image do
   `apps/api/overlays/<prostředí>/kustomization.yaml` v `consumption-gitops`; ArgoCD ho
   do pár minut nasadí. Každé nasazení je vidět v GitHubu v záložce **Deployments**

@@ -141,5 +141,6 @@ Pravidla jsou v [`ai/rules/migrations.md`](ai/rules/migrations.md).
 4. PR do `main` s typem, který vydá verzi (`feat`, `fix`, …, viz `CONTRIBUTING.md`). Po merge
    se verze nasadí do dev a migraci spustí migrate Job.
 5. Ověř Job a appku (DATABASE sekce 9.10, „Kontrola po nasazení“).
-6. Rollback = nasadit předchozí verzi (workflow **Deploy**, jen `v0.4.5` a novější). Schéma
+6. Rollback = nasadit předchozí verzi (workflow **Deploy**, jen `v0.5.0` a novější; postup
+   v DATABASE sekce 9.10). Schéma
    zůstane nové; starší image novější migrace nehlásí jako čekající, Job nic neudělá.

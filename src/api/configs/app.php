@@ -65,6 +65,11 @@ return [
       // Explicit version, so loading metadata (build-time warm-up) needs no DB connection. Keep it equal to the MySQL
       // image in consumption-gitops (apps/mysql) and update it with every MySQL upgrade.
       'serverVersion' => '8.4.13',
+      'driverOptions' => [
+        // Seconds, limits only connecting to a server that can't be reached. A frozen MySQL that still accepts
+        // connections is ended only by request_terminate_timeout (docker/prod/fpm-ping.conf).
+        \PDO::ATTR_TIMEOUT => 2,
+      ],
     ],
   ],
   'token' => [
@@ -128,6 +133,8 @@ return [
     'host' => $_ENV['REDIS_HOST'],
     'port' => $_ENV['REDIS_PORT'],
     'password' => $_ENV['REDIS_PASSWORD'] ?? '',
+    // Seconds to connect and to wait for an answer, so an unavailable Redis can't block all PHP workers
+    'timeout' => 2,
   ],
   'trusted_proxies' => [],
   'limiter' => [

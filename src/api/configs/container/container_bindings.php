@@ -38,6 +38,7 @@ use JR\Tracker\Service\Contract\AuthServiceInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
 use JR\Tracker\Service\Contract\EntityManagerServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
+use JR\Tracker\Service\Contract\HealthServiceInterface;
 use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\PasswordResetServiceInterface;
 use JR\Tracker\Service\Contract\RequestServiceInterface;
@@ -49,6 +50,7 @@ use JR\Tracker\Service\Implementation\CookieService;
 use JR\Tracker\Service\Implementation\CsrfService;
 use JR\Tracker\Service\Implementation\EntityManagerService;
 use JR\Tracker\Service\Implementation\HashService;
+use JR\Tracker\Service\Implementation\HealthService;
 use JR\Tracker\Service\Implementation\LoggerService;
 use JR\tracker\Service\Implementation\MailerService;
 use JR\Tracker\Service\Implementation\PasswordResetService;
@@ -241,6 +243,11 @@ return [
   PasswordResetServiceInterface::class => fn(ContainerInterface $container) => $container->get(
     PasswordResetService::class
   ),
+  HealthServiceInterface::class => fn(ContainerInterface $container) => new HealthService(
+    $container->get(EntityManagerServiceInterface::class),
+    $container->get(LoggerServiceInterface::class),
+    fn() => $container->get(Redis::class)->ping()
+  ),
     #endregion
 
     #region Repositories
@@ -321,7 +328,14 @@ return [
     $redis = new Redis();
     $config = $config->get('redis');
 
-    $redis->connect($config['host'], (int) $config['port']);
+    $redis->connect(
+      $config['host'],
+      (int) $config['port'],
+      $config['timeout'],
+      null,
+      0,
+      $config['timeout']
+    );
 
     if ($config['password']) {
       $redis->auth($config['password']);

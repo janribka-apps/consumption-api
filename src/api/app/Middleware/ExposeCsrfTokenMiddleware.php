@@ -9,11 +9,10 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Slim\Csrf\Guard;
 
 // Appka je SPA na samostatné doméně/cestě, ne server-rendered appka s Twig
-// šablonami - Guard sice na každý request sám připojí aktuální csrf_name/
-// csrf_value jako atributy requestu, ale nikam v HTML je vložit nejde.
+// šablonami - Guard sice na každý request sám připojí aktuální token
+// jako atributy requestu, ale nikam v HTML je vložit nejde.
 // Musí se dostat k JS klientovi prostřednictvím response hlaviček.
 //
 // Záměrně nečte $request->getAttribute() - tyhle atributy nastavuje Guard
@@ -39,7 +38,7 @@ class ExposeCsrfTokenMiddleware implements MiddlewareInterface
   {
     $response = $handler->handle($request);
 
-    /** @var Guard $guard */
+    /** @var CsrfGuard $guard */
     $guard = $this->container->get('csrf');
     $csrfName = $guard->getTokenName();
     $csrfValue = $guard->getTokenValue();
@@ -49,7 +48,7 @@ class ExposeCsrfTokenMiddleware implements MiddlewareInterface
     }
 
     return $response
-      ->withHeader('csrf_name', $csrfName)
-      ->withHeader('csrf_value', $csrfValue);
+      ->withHeader($guard->getTokenNameKey(), $csrfName)
+      ->withHeader($guard->getTokenValueKey(), $csrfValue);
   }
 }

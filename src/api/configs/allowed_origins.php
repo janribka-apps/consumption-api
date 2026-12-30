@@ -16,8 +16,8 @@ if ($isDevelopment) {
   }
 
   header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-  header("Access-Control-Allow-Headers: Origin, Content-Type, Accept, Authorization, csrf_name, csrf_value");
-  header("Access-Control-Expose-Headers: csrf_name, csrf_value");
+  header("Access-Control-Allow-Headers: Origin, Content-Type, Accept, Authorization, X-CSRF-Name, X-CSRF-Value");
+  header("Access-Control-Expose-Headers: X-CSRF-Name, X-CSRF-Value");
   header("Access-Control-Allow-Credentials: true");
 
   if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {

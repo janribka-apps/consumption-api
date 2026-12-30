@@ -118,7 +118,11 @@ jobs:
 
       - name: Scan image na zranitelnosti (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          # Fail also when the OS in the image is no longer supported
+          TRIVY_EXIT_ON_EOL: "1"
         with:
+          version: v0.77.0
           image-ref: consumption-api:test
           format: table
           severity: CRITICAL,HIGH
@@ -204,7 +208,11 @@ jobs:
       - name: Scan image na zranitelnosti (Trivy)
         if: steps.next.outputs.version != ''
         uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          # Fail also when the OS in the image is no longer supported
+          TRIVY_EXIT_ON_EOL: "1"
         with:
+          version: v0.77.0
           image-ref: ${{ steps.meta.outputs.image }}
           format: table
           severity: CRITICAL,HIGH

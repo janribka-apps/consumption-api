@@ -42,6 +42,13 @@ class AdminAuthStrategyTest extends TestCase
     $this->passwordHash = password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]);
   }
 
+  #[TestDox('AdminAuthStrategy: getCookieConfig returns a session cookie even with persistLogin=true')]
+  public function testGetCookieConfigNeverHasExpiration(): void
+  {
+    $this->assertSame(0, $this->strategy->getCookieConfig(true)->expires);
+    $this->assertSame(0, $this->strategy->getCookieConfig(false)->expires);
+  }
+
   #[TestDox('AdminAuthStrategy: verifyUser rejects a user restricted for admin login with invalidCredentials')]
   public function testVerifyUserRejectsUserRestrictedForAdmin(): void
   {

@@ -33,9 +33,9 @@ use PHPUnit\Framework\TestCase;
 /**
  * Covers the persistLogin / refresh-token security fix:
  * - persistLogin is fixed at login time and stored on the UserToken row (never trusted from the client on refresh)
- * - JWT exp, cookie expires, and DB expiresAt are all derived from one shared value
+ * - JWT exp and DB expiresAt are derived from one shared value; the cookie has it too, but only with persistent=true
  * - persistent=true uses a sliding window (recomputed fresh on each refresh)
- * - persistent=false uses a fixed cap (carried forward unchanged until it lapses)
+ * - persistent=false uses a fixed cap (carried forward unchanged until it lapses) and a session cookie (expires 0)
  */
 class RefreshTokenPersistLoginTest extends TestCase
 {
@@ -215,8 +215,8 @@ class RefreshTokenPersistLoginTest extends TestCase
     $this->assertNotSame(self::EXP_REFRESH_SESSION_SHORT, $capturedJwtExpiry);
   }
 
-  #[TestDox('Login with persistLogin=false stores persistent=false and derives JWT exp / cookie expires / DB expiresAt from expRefreshSession')]
-  public function testLoginPersistLoginFalseSharesSingleExpiryAcrossJwtCookieAndDb(): void
+  #[TestDox('Login with persistLogin=false stores persistent=false, sends a session cookie and derives JWT exp / DB expiresAt from expRefreshSession')]
+  public function testLoginPersistLoginFalseSendsSessionCookieAndCapsJwtAndDb(): void
   {
     $this->stubStrategyFactory();
     $this->stubSuccessfulLoginPreconditions();
@@ -266,7 +266,7 @@ class RefreshTokenPersistLoginTest extends TestCase
     $this->authService->attemptLogin($data, DomainContextEnum::WEB);
 
     $this->assertSame(self::EXP_REFRESH_SESSION_SHORT, $capturedJwtExpiry);
-    $this->assertSame(self::EXP_REFRESH_SESSION_SHORT, $capturedCookieExpires);
+    $this->assertSame(0, $capturedCookieExpires);
     $this->assertInstanceOf(\DateTime::class, $capturedExpiresAt);
     $this->assertSame(self::EXP_REFRESH_SESSION_SHORT, $capturedExpiresAt->getTimestamp());
 
@@ -339,12 +339,12 @@ class RefreshTokenPersistLoginTest extends TestCase
     // AuthService, but attemptRefreshToken() takes no persistLogin parameter at all - there is no
     // code path left by which a client value could reach this method. This test proves that even
     // though the token was minted with a DB row saying persistent=false, everything downstream
-    // (JWT exp, cookie expires, DB expiresAt) matches that stored value.
+    // (JWT exp, session cookie, DB expiresAt) matches that stored value.
     $this->authService->attemptRefreshToken(DomainContextEnum::WEB);
 
     $this->assertFalse($capturedDbPersistent, 'DB persistent flag must come from the stored UserToken row, not any client input');
     $this->assertSame($storedExpiresAt->getTimestamp(), $capturedJwtExpiry, 'JWT exp must reuse the fixed session cap, not the long persistLogin=true duration');
-    $this->assertSame($storedExpiresAt->getTimestamp(), $capturedCookieExpires);
+    $this->assertSame(0, $capturedCookieExpires, 'The cookie must stay a session cookie after a refresh');
     $this->assertInstanceOf(\DateTime::class, $capturedDbExpiresAt);
     $this->assertSame($storedExpiresAt->getTimestamp(), $capturedDbExpiresAt->getTimestamp());
     $this->assertNotSame(self::EXP_REFRESH_LONG, $capturedJwtExpiry);
@@ -399,12 +399,12 @@ class RefreshTokenPersistLoginTest extends TestCase
     $this->assertNotSame($firstStoredExpiresAt->getTimestamp(), $firstCapturedDbExpiresAt->getTimestamp());
 
     // WebAuthStrategy::getCookieConfig()'s persistLogin=true branch always recomputes fresh from
-    // $tokenConfig->expRefresh (never reuses the old $fixedExpiresAt), so the cookie slides forward
+    // $tokenConfig->expRefresh, so the cookie slides forward
     // in lockstep with the JWT and DB row on every refresh.
     $this->assertSame(self::EXP_REFRESH_LONG, $firstCapturedCookieExpires);
   }
 
-  #[TestDox('Refreshing a persistent=false token twice before the cap keeps JWT/cookie/DB fixed at the original expiry')]
+  #[TestDox('Refreshing a persistent=false token twice before the cap keeps DB fixed at the original expiry and the cookie a session cookie')]
   public function testMultipleRefreshesOfNonPersistentTokenStayFixedBeforeCap(): void
   {
     $this->stubStrategyFactory();
@@ -449,7 +449,7 @@ class RefreshTokenPersistLoginTest extends TestCase
 
     $this->assertInstanceOf(\DateTime::class, $capturedExpiresAtCall1);
     $this->assertSame($originalExpiresAt->getTimestamp(), $capturedExpiresAtCall1->getTimestamp());
-    $this->assertSame($originalExpiresAt->getTimestamp(), $capturedCookieExpires1);
+    $this->assertSame(0, $capturedCookieExpires1);
   }
 
   #[TestDox('Refresh is rejected once expiresAt has passed for a persistent=true token, and the row is deleted')]

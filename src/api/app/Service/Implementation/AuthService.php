@@ -141,7 +141,7 @@ class AuthService implements AuthServiceInterface
     $strategy = $this->authStrategyFactory->create($domain);
     $tokenConfig = $strategy->getTokenConfig();
     $expiresAt = (new \DateTime())->setTimestamp($persistLogin ? $tokenConfig->expRefresh : $tokenConfig->expRefreshSession);
-    $authCookieConfig = $strategy->getCookieConfig($persistLogin, $expiresAt);
+    $authCookieConfig = $strategy->getCookieConfig($persistLogin);
 
     $tokenCookie = $this->cookieService->get($authCookieConfig->name);
 
@@ -226,9 +226,7 @@ class AuthService implements AuthServiceInterface
     $userToken = $this->userRepository->getUserTokenByRefreshToken($refreshToken, $domain);
     $persistent = $userToken?->getPersistent() ?? false;
     $existingExpiresAt = $userToken?->getExpiresAt();
-    // $fixedExpiresAt is only consumed by getCookieConfig()'s persistent=false branch; passing it
-    // for persistent=true would misleadingly imply it's used there too.
-    $authCookieConfig = $strategy->getCookieConfig($persistent, $persistent ? null : $existingExpiresAt);
+    $authCookieConfig = $strategy->getCookieConfig($persistent);
 
     $cookieConfigData = CookieConfigData::fromAuthCookieConfig($authCookieConfig);
     $this->cookieService->delete($authCookieConfig->name, $cookieConfigData);

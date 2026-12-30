@@ -32,11 +32,10 @@ class WebAuthStrategy implements AuthStrategyInterface
     return $this->tokenConfig;
   }
 
-  public function getCookieConfig(?bool $persistLogin = false, ?\DateTime $fixedExpiresAt = null): AuthCookieConfig
+  public function getCookieConfig(?bool $persistLogin = false): AuthCookieConfig
   {
-    $expires = $persistLogin
-      ? $this->tokenConfig->expRefresh
-      : ($fixedExpiresAt?->getTimestamp() ?? $this->tokenConfig->expRefreshSession);
+    // 0 = session cookie, the browser drops it when it closes; the upper limit is enforced by expiresAt in the database
+    $expires = $persistLogin ? $this->tokenConfig->expRefresh : 0;
 
     return new AuthCookieConfig(
       $this->authCookieConfig->name,

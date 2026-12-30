@@ -116,6 +116,21 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # Trivy does not see PHP: the official image compiles it from source
+      - name: Kontrola podpory verze PHP
+        run: |
+          version="$(docker run --rm --entrypoint php consumption-api:test -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
+          if ! eol="$(curl -fsS -m 15 --retry 3 "https://endoflife.date/api/v1/products/php/releases/$version" \
+            | jq -er '.result.eolFrom')"; then
+            echo "::warning::could not find out until when PHP $version is supported (endoflife.date)"
+            exit 0
+          fi
+          if [[ "$(date -u +%F)" > "$eol" ]]; then
+            echo "::error::security support for PHP $version ended on $eol, use a newer version in docker/Dockerfile.prod"
+            exit 1
+          fi
+          echo "PHP $version gets security fixes until $eol"
+
       - name: Scan image na zranitelnosti (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
         env:

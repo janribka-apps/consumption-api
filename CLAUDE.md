@@ -43,6 +43,8 @@ Branch prefixes, PR and issue titles and the `typ:` labels follow my global rule
 
 - Only unit tests: `src/api/test/Unit/<Feature>/<Subject>Test.php`, PHPUnit, run by `composer test:unit`.
 - Collaborators are mocked; no real database, Redis, mail or network.
+- The only exception is the CI step in `Docker Build Test` that runs all migrations on an empty MySQL and compares the
+  result with the entities. It is not a PHPUnit test; do not add database tests to the `Unit` suite.
 - There is no QA tester and no e2e suite for the API.
 
 ## Coding rules

@@ -26,6 +26,7 @@ use JR\Tracker\Enum\AppEnvironmentEnum;
 use JR\Tracker\Enum\SameSiteEnum;
 use JR\Tracker\Enum\StorageDriverEnum;
 use JR\Tracker\Filter\UserFilter;
+use JR\Tracker\Middleware\CsrfGuard;
 use JR\Tracker\Repository\Contract\PasswordResetRepositoryInterface;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Repository\Contract\VerifyEmailRepositoryInterface;
@@ -68,7 +69,6 @@ use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\SimpleCache\CacheInterface;
 use Slim\App;
-use Slim\Csrf\Guard;
 use Slim\Factory\AppFactory;
 use Slim\Interfaces\RouteParserInterface;
 use Slim\Views\Twig;
@@ -272,7 +272,7 @@ return [
     // $twig->addExtension(new IntlExtension());
     return $twig;
   },
-  'csrf' => fn(ResponseFactoryInterface $responseFactory, CsrfService $csrf) => new Guard(
+  'csrf' => fn(ResponseFactoryInterface $responseFactory, CsrfService $csrf) => new CsrfGuard(
     $responseFactory,
     failureHandler: $csrf->failureHandler(),
     persistentTokenMode: true

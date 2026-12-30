@@ -10,7 +10,6 @@ use JR\Tracker\Enum\HttpStatusCode;
 use JR\Tracker\RequestValidator\Auth\UserLoginRequestValidator;
 use JR\Tracker\RequestValidator\Request\Contract\RequestValidatorFactoryInterface;
 use JR\Tracker\Service\Contract\AuthServiceInterface;
-use JR\Tracker\Shared\Helper\BooleanHelper;
 use JR\Tracker\Shared\ResponseFormatter\ResponseFormatter;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -42,13 +41,11 @@ class AuthController
       $request->getParsedBody()
     );
 
-    $parseBoolean = BooleanHelper::parse();
-
     $loginResult = $this->authService->attemptLogin(
       new LoginUserData(
         $data['email'],
         $data['password'],
-        $parseBoolean(($data['persistLogin'] ?? false))
+        false // "Stay signed in" is not available in the admin interface
       ),
       DomainContextEnum::ADMIN
     );

@@ -11,30 +11,6 @@ jobs:
     name: Test + Lint + Static Analysis
     runs-on: ubuntu-latest
 
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: consumption_tracker
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping --silent"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=3
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=3
-
     steps:
       - name: Checkout kódu
         uses: actions/checkout@v7
@@ -84,20 +60,29 @@ jobs:
       - name: Spuštění testů
         working-directory: src/api
         run: composer test
-        env:
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_NAME: consumption_tracker
-          DB_USER: root
-          DB_PASSWORD: password
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: 6379
 
   docker-build-check:
     name: Docker Build Test
     needs: test
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        # Same version as on the server and in serverVersion (src/api/configs/app.php)
+        image: mysql:8.4.13
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: tracker
+        ports:
+          - 3306:3306
+        # 127.0.0.1: the temporary server used for initialization listens only on the socket
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     steps:
       - name: Checkout kódu
         uses: actions/checkout@v7
@@ -115,6 +100,25 @@ jobs:
           tags: consumption-api:test
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The same command and image as the migrate Job on deploy, on an empty database
+      - name: Kontrola migrací na MySQL
+        run: |
+          tracker() {
+            docker run --rm --network host -e APP_NAME=ci -e DB_HOST=127.0.0.1 -e DB_PORT=3306 -e DB_NAME=tracker \
+              -e DB_USER=root -e DB_PASS=ci consumption-api:test \
+              php -d "error_reporting=E_ALL & ~E_WARNING" tracker "$@"
+          }
+          tracker migrations:migrate --no-interaction
+          # What the entities have and the migrated database does not; the migrations' own table has no entity
+          sql="$(tracker orm:schema-tool:update --dump-sql)"
+          missing="$(grep ';$' <<< "$sql" | grep -v '^DROP TABLE Migrations;$' || true)"
+          if [ -n "$missing" ]; then
+            echo "::error::the migrations do not match the entities, generate a migration (MIGRATIONS.md)"
+            echo "$missing"
+            exit 1
+          fi
+          echo "The migrations match the entities"
 
       # Trivy does not see PHP: the official image compiles it from source
       - name: Kontrola podpory verze PHP

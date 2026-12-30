@@ -36,7 +36,7 @@ class UserToken implements UserTokenInterface
   #[Column(type: 'datetime')]
   private \DateTime $expiresAt;
 
-  #[Column(type: 'boolean')]
+  #[Column(type: 'boolean', options: ['default' => false])]
   private bool $persistent;
 
   #[ManyToOne(inversedBy: 'userToken', targetEntity: User::class)]

@@ -35,6 +35,9 @@ Branch prefixes, PR and issue titles and the `typ:` labels follow my global rule
   `janribka-apps/.github/.github/workflows/pr-title-labels.yml@v1` (required check `pr / PR title + labels`): it checks
   the PR title, sets the `typ:` label that matches it (and `oblast:api` if no `oblast:` label is set) and fails if a
   label is missing.
+- [.github/workflows/issue-closed-label.yml](.github/workflows/issue-closed-label.yml) calls the shared workflow
+  `issue-closed-label.yml@v2` from the same repo: it sets `stav:hotovo` on an issue closed as completed and removes its
+  other `stav:` labels. The project status is not changed.
 - The PR title also decides the release (semantic-release, [.releaserc.json](.releaserc.json)): `feat` → minor;
   `fix`, `perf`, `refactor`, `build`, `revert`, `chore(deps)` → patch; `!` → major; `docs`, `test`, `ci` and other
   `chore` → no release. Never create tags, releases or a changelog by hand.

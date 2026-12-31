@@ -58,9 +58,15 @@ ruční skripty, žádný ruční tag, žádný `CHANGELOG.md`. Changelog jsou
 | `docs`, `test`, `ci`, ostatní `chore` | žádná — bez image a bez nasazení |
 
 Postup v CI (`php-api-ci.yml`, job `Release & Push Image`): dry run semantic-release
-zjistí další verzi → build image s `APP_VERSION=X.Y.Z` → Trivy scan → push
+zjistí další verzi → build image s `APP_VERSION=X.Y.Z` → kontrola podpory verze PHP → Trivy scan → push
 `ghcr.io/janribka-apps/consumption-api:vX.Y.Z-<sha7>` → teprve potom tag `vX.Y.Z`
-a GitHub Release → nasazení do dev. Když build nebo scan selže, verze nevznikne.
+a GitHub Release → nasazení do dev. Když build nebo kontrola selže, verze nevznikne.
+
+Base image `php:8.4-fpm` je v `docker/Dockerfile.prod` i `docker/Dockerfile` připnutý digestem. Trivy PHP
+nevidí (oficiální image ho kompiluje ze zdrojáků), proto Dependabot jednou měsíčně otevře PR
+`chore(deps): bump php ...` s novým digestem (opravné verze PHP a přestavěný Debian). Když CI projde,
+mergni ho: vznikne patch verze a nasadí se do dev. Přechod na novou větev PHP (8.5) je ruční PR; kontrola
+podpory verze PHP selže, když 8.4 přestane dostávat bezpečnostní opravy.
 
 Verze semantic-release a jeho pluginů (včetně všech závislostí) jsou připnuté v
 [`.github/release/package-lock.json`](.github/release/package-lock.json); CI je instaluje

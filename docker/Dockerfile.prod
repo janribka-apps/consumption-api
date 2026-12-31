@@ -11,7 +11,9 @@ RUN composer install \
     --optimize-autoloader \
     --classmap-authoritative
 
-FROM php:8.4-fpm AS runtime
+# Pinned by digest: Dependabot opens a monthly PR with the new digest (PHP patch releases and base image
+# rebuilds), and its merge makes a release. Moving to a new PHP branch (8.5) is a manual PR.
+FROM php:8.4-fpm@sha256:5361cdab417e1b2b01e23634a5e093b12ad3a8c1fbcac4ee9e0e954fad2ba5d7 AS runtime
 
 # Verze appky patri ke kodu, ne ke konkretnimu prostredi (dev/prod) - bere
 # se z composer.json pri buildu, at neni potreba ji rucne synchronizovat

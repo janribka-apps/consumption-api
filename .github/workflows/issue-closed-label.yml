@@ -1,0 +1,14 @@
+name: Issue closed label (shared)
+
+# Shared workflow from janribka-apps/.github, pinned to a tag; move to a new tag deliberately.
+# Sets stav:hotovo on an issue closed as completed and removes its other stav: labels.
+on:
+  issues:
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  issue:
+    uses: janribka-apps/.github/.github/workflows/issue-closed-label.yml@v2

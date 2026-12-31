@@ -70,9 +70,9 @@ class PasswordResetController
   }
 
   /**
-   * Verifies a password reset token from the query string.
+   * Verifies a password reset token from the request body.
    *
-   * @param Request $request HTTP request containing the token query parameter
+   * @param Request $request HTTP request containing the token
    * @param Response $response HTTP response
    * @return Response Response with 200 OK status if the token is valid
    * @throws \JR\Tracker\Exception\ValidationException When the token is invalid or expired
@@ -80,8 +80,7 @@ class PasswordResetController
    */
   public function verifyToken(Request $request, Response $response): Response
   {
-    $queryParams = $request->getQueryParams();
-    $token = $queryParams["token"] ?? "";
+    $token = $request->getParsedBody()['token'] ?? '';
 
     $this->passwordResetService->verifyToken($token);
 

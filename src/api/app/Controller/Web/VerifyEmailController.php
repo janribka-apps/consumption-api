@@ -21,8 +21,7 @@ class VerifyEmailController
 
   public function verify(Request $request, Response $response): Response
   {
-    $queryParams = $request->getQueryParams();
-    $token = $queryParams["token"] ?? "";
+    $token = $request->getParsedBody()['token'] ?? '';
 
     $this->verifyEmailService->attemptVerify($token);
 

@@ -224,6 +224,24 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The same check as in Docker Build Test, on the image that is pushed
+      - name: Kontrola podpory verze PHP
+        if: steps.next.outputs.version != ''
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+        run: |
+          version="$(docker run --rm --entrypoint php "$IMAGE" -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
+          if ! eol="$(curl -fsS -m 15 --retry 3 "https://endoflife.date/api/v1/products/php/releases/$version" \
+            | jq -er '.result.eolFrom')"; then
+            echo "::warning::could not find out until when PHP $version is supported (endoflife.date)"
+            exit 0
+          fi
+          if [[ "$(date -u +%F)" > "$eol" ]]; then
+            echo "::error::security support for PHP $version ended on $eol, use a newer version in docker/Dockerfile.prod"
+            exit 1
+          fi
+          echo "PHP $version gets security fixes until $eol"
+
       - name: Scan image na zranitelnosti (Trivy)
         if: steps.next.outputs.version != ''
         uses: aquasecurity/trivy-action@v0.36.0

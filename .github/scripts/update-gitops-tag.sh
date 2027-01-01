@@ -20,6 +20,22 @@ if [[ ! -f "$KUSTOMIZATION" ]]; then
   exit 1
 fi
 
+# Release runs (REFUSE_OLDER=true) never roll an environment back; only a manual Deploy run does.
+if [[ "${REFUSE_OLDER:-}" == "true" ]]; then
+  current_tag="$(sed -n 's/^ *newTag: *//p' "$KUSTOMIZATION")"
+  current="${current_tag%%-*}"
+  new="${TAG%%-*}"
+  # Exactly one tag of the form vX.Y.Z-<sha7>; anything else fails rather than guessing.
+  if [[ ! "$current_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{7}$ ]]; then
+    echo "::error::Can't read the current version from ${KUSTOMIZATION} (newTag: '${current_tag}')."
+    exit 1
+  fi
+  if [[ "$new" != "$current" && "$(printf '%s\n' "$new" "$current" | sort -V | head -n1)" == "$new" ]]; then
+    echo "::error::${new} is older than ${current} in ${ENVIRONMENT}; a release run doesn't roll back, use a manual Deploy run."
+    exit 1
+  fi
+fi
+
 sed -i "s|newTag: .*|newTag: ${TAG}|" "$KUSTOMIZATION"
 
 if git diff --quiet; then

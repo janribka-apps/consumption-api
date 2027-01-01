@@ -2,8 +2,8 @@ name: Deploy
 run-name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
 
 # Points an environment's gitops overlay at the image of a release; ArgoCD then
-# deploys it. Called by CI after each new version (dev), or run by hand for any
-# environment and version: an older version is a rollback.
+# deploys it. Called by CI after each new version (dev, then prod after approval),
+# or run by hand for any environment and version: an older version is a rollback.
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +26,11 @@ on:
       version:
         required: true
         type: string
+      refuse_older:
+        description: "Fail instead of writing a version older than the one in the overlay (release runs)"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   deploy:
@@ -81,4 +86,6 @@ jobs:
       - name: Update the image tag in the gitops repo
         env:
           GITOPS_REPO_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
+          # Empty in manual runs (the input exists only for workflow_call), so a rollback is allowed.
+          REFUSE_OLDER: ${{ inputs.refuse_older }}
         run: bash .github/scripts/update-gitops-tag.sh "${{ inputs.environment }}" "${{ steps.image.outputs.tag }}"

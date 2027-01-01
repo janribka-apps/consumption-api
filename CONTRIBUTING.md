@@ -99,8 +99,11 @@ v gitops overlayi (ConfigMap, SealedSecret).
 - **Migrace databáze** spustí při každém nasazení migrate Job ještě před novým API (když čekají,
   nejdřív záloha, pak `migrations:migrate`). Když selže, nasazení se zastaví a běží dál staré API. Viz
   [`MIGRATIONS.md`](MIGRATIONS.md).
-- **Prod:** jen ručně (Actions → **Deploy** → prostředí `prod`, nebo
-  `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`). Běh čeká na schválení
-  v GitHub Environment `prod` (záložka Actions → běh → **Review deployments**) a spustit ho jde
-  jen z `main`. Zapíše tag do `apps/api/overlays/prod/kustomization.yaml`; nasadí se, až bude
-  prod server běžet (consumption-gitops `docs/DEPLOYMENT_GUIDE.md` sekce 7).
+- **Prod:** po nasazení na dev čeká v CI běhu každé nové verze krok **Deploy to prod** na
+  schválení v GitHub Environment `prod` (běh → **Review deployments** → `prod` → **Approve and
+  deploy**; jen z `main`). Čeká jen nejnovější verze: starší běh, který ještě čeká, nová verze
+  zruší (krok **Cancel older prod approvals**). Verzi starší, než je v
+  `apps/api/overlays/prod/kustomization.yaml`, krok odmítne (běh skončí chybou).
+- **Rollback prod:** jen ručně, Actions → **Deploy** → prostředí `prod` a starší verze (nebo
+  `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`), se stejným schválením.
+  Nasadí se, až bude prod server běžet (consumption-gitops `docs/DEPLOYMENT_GUIDE.md` sekce 7).

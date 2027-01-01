@@ -125,7 +125,7 @@ return [
     ],
   ],
   'mailer' => [
-    'driver' => $_ENV['MAILER_DRIVER'] ?? 'log',
+    'driver' => $_ENV['MAILER_DRIVER'] ?? 'smtp',
     'dsn' => $_ENV['MAILER_DSN'],
     'from' => $_ENV['MAILER_FROM'],
   ],

@@ -27,11 +27,6 @@ on:
       version:
         required: true
         type: string
-      refuse_older:
-        description: "Fail instead of writing a version older than the one in the overlay (release runs)"
-        required: false
-        type: boolean
-        default: false
 
 jobs:
   deploy:
@@ -40,9 +35,8 @@ jobs:
     # The deployment record in GitHub means "written to the gitops repo";
     # whether ArgoCD has synced it is visible only in ArgoCD.
     environment: ${{ inputs.environment }}
-    concurrency:
-      group: deploy-${{ inputs.environment }}
-      cancel-in-progress: false
+    # No concurrency group: runs of several releases wait for prod approval at the same time, and a group
+    # could cancel or hold back the waiting ones. Concurrent gitops pushes are handled by the script's retry.
     permissions:
       contents: read
       packages: read
@@ -87,6 +81,4 @@ jobs:
       - name: Update the image tag in the gitops repo
         env:
           GITOPS_REPO_TOKEN: ${{ secrets.GITOPS_REPO_TOKEN }}
-          # Empty in manual runs (the input exists only for workflow_call), so a rollback is allowed.
-          REFUSE_OLDER: ${{ inputs.refuse_older }}
         run: bash .github/scripts/update-gitops-tag.sh "${{ inputs.environment }}" "${{ steps.image.outputs.tag }}"

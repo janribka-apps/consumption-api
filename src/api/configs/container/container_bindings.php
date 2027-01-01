@@ -53,7 +53,6 @@ use JR\Tracker\Service\Implementation\EntityManagerService;
 use JR\Tracker\Service\Implementation\HashService;
 use JR\Tracker\Service\Implementation\HealthService;
 use JR\Tracker\Service\Implementation\LoggerService;
-use JR\tracker\Service\Implementation\MailerService;
 use JR\Tracker\Service\Implementation\PasswordResetService;
 use JR\Tracker\Service\Implementation\RequestService;
 use JR\Tracker\Service\Implementation\SessionService;
@@ -313,10 +312,6 @@ return [
     return $clockwork;
   },
   MailerInterface::class => function (Config $config) {
-    if ($config->get('mailer.driver') === 'log') {
-      return new MailerService();
-    }
-
     $transport = Transport::fromDsn($config->get('mailer.dsn'));
 
     return new Mailer($transport);

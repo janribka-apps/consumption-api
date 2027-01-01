@@ -2,8 +2,9 @@ name: Deploy
 run-name: Deploy ${{ inputs.version }} to ${{ inputs.environment }}
 
 # Points an environment's gitops overlay at the image of a release; ArgoCD then
-# deploys it. Called by CI after each new version (dev, then prod after approval),
-# or run by hand for any environment and version: an older version is a rollback.
+# deploys it. Called by the "Deploy vX.Y.Z" run of each release (deploy-release.yml: dev,
+# then prod after approval), or run by hand for any environment and version: an older
+# version is a rollback.
 on:
   workflow_dispatch:
     inputs:

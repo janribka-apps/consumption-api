@@ -1,7 +1,8 @@
 # Code style
 
-Tooling is the baseline: PSR-12 + `.php-cs-fixer.dist.php` + PHPStan level 5. Run `composer lint:fix` and
-`composer lint:check` on the files you touched. The rules below are what the tools do not enforce.
+Tooling is the baseline: PSR-12 with a 2-space indent (`phpcs.xml`, `.php-cs-fixer.dist.php`) + PHPStan level 5.
+Run `composer lint:fix -- <files>` and `composer lint:check -- <files>` on the files you touched, except migrations
+(paths relative to `src/api`). The rules below explain and extend what the tools check.
 
 ## Formatting
 

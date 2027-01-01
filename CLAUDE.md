@@ -12,7 +12,8 @@ local environment is Docker Compose in `docker/` ([DOCKER_COMMANDS.md](DOCKER_CO
 ### Commands (run in `src/api`, inside the app container when using Docker)
 
 - `composer test:unit` unit tests; one file: `vendor/bin/phpunit test/Unit/Auth/AuthServiceTest.php`
-- `composer lint:check` PHPCS (PSR-12), `composer lint:fix` php-cs-fixer (config: `.php-cs-fixer.dist.php`)
+- `composer lint:check` PHPCS (PSR-12 with a 2-space indent), `composer lint:fix` php-cs-fixer
+  (config: `.php-cs-fixer.dist.php`)
 - `composer release:analyze` PHPStan level 5 ([STATIC_ANALYSIS.md](STATIC_ANALYSIS.md))
 - Migrations: [MIGRATIONS.md](MIGRATIONS.md). Release and deployment: [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -67,3 +68,5 @@ frontmatter). Edit the rule text in `ai/rules/`, never in `.claude/rules/`.
 | [ai/rules/migrations.md](ai/rules/migrations.md)                   | `src/api/migrations/**`, `app/Entity/` | forward-only, expand/contract, rollback |
 
 If rules conflict, [ai/rules/simplicity.md](ai/rules/simplicity.md) priority order decides logic and structure.
+Exception: [ai/rules/architecture.md](ai/rules/architecture.md) decides that every service, repository and entity has an
+interface.

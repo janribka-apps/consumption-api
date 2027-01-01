@@ -23,11 +23,12 @@ App code is in `src/api/app` (namespace `JR\Tracker\`), config and routes in `sr
 
 ## Contract / Implementation
 
-- Every service, repository and entity has an interface in `Contract/` and a class in `Implementation/` with the
-  same base name (`AuthServiceInterface` / `AuthService`, `UserInterface` / `User`).
+- Every service, repository and entity has an interface, even with one implementation: the interface in `Contract/`,
+  the class in `Implementation/`, with the same base name (`AuthServiceInterface` / `AuthService`,
+  `UserInterface` / `User`).
 - Depend on the interface; inject concrete classes only for `Config`, `ResponseFormatter`, `Mail/*`.
-- New interface: add the binding to `configs/container/container_bindings.php` in the matching `#region`, in the
-  existing form `XInterface::class => fn(ContainerInterface $container) => $container->get(X::class)`.
+- New interface (except for entities): add the binding to `configs/container/container_bindings.php` in the matching
+  `#region`, in the existing form `XInterface::class => fn(ContainerInterface $container) => $container->get(X::class)`.
   Concrete classes are autowired by PHP-DI.
 - Dependencies are `private readonly` constructor promotion; no service locator, no new `$container->get()` in app
   code (existing exceptions: `RequestValidatorFactory`, `ExposeCsrfTokenMiddleware`).

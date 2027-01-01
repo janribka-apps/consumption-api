@@ -31,7 +31,7 @@
     "test:unit": "phpunit --colors=always --testsuite=Unit --testdox",
     "lint:check": "vendor/bin/phpcs --standard=phpcs.xml",
     "lint:summary": "vendor/bin/phpcs --standard=phpcs.xml --report=summary",
-    "lint:fix": "vendor/bin/php-cs-fixer fix",
+    "lint:fix": "vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php",
     "release:lintSummary": "composer lint:summary",
     "release:analyze": "vendor/bin/phpstan analyse app --ansi --memory-limit 512M"
   },

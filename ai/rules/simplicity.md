@@ -2,13 +2,15 @@
 
 Priority when rules conflict: **1. Simplicity → 2. Consistency with existing code → 3. Architecture purity.**
 When unsure, choose the simpler solution, fewer classes, fewer files. Keep logic close to where it is used.
+Exception: every service, repository and entity has an interface, even with a single implementation
+(`architecture.md`). The rule of 3 does not apply to these interfaces.
 
 ## Abstraction
 
 - Rule of 3: 1× inline, 2× notice the pattern, 3× abstract. Small duplication beats a generic abstraction.
-- No new interface, factory, strategy or helper "for later". The existing ones (`Contract/` + `Implementation/`,
-  `RequestValidatorFactory`, `AuthStrategyFactory`) exist because there are several implementations or a test
-  seam; add a new one only for the same reason.
+- Apart from the interfaces above, no new interface, factory, strategy or helper "for later". The existing ones
+  (`RequestValidatorFactory`, `AuthStrategyFactory`) exist because there are several implementations or a test seam;
+  add a new one only for the same reason.
 - No new Composer package without asking.
 - Do not add config, feature flags, fallbacks or error handling for cases that cannot happen.
 

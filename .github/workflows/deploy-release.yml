@@ -1,0 +1,85 @@
+name: Deploy release
+run-name: Deploy ${{ inputs.version }}
+
+# One run per release, started by CI after the release (a manual start behaves the same): dev
+# automatically, then prod after approval in the GitHub Environment prod (main only). Only the newest
+# release waits for prod, and a release older than the one in overlays/prod is refused. Rollbacks go
+# through the manual Deploy workflow (deploy.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to deploy to dev, then to prod after approval, e.g. v0.6.5"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  dev:
+    name: dev
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      version: ${{ inputs.version }}
+    secrets: inherit
+
+  # Older runs of this workflow still waiting for the Environment prod are cancelled, so only the newest
+  # release waits. Manual Deploy runs and CI runs are other workflows and are never touched. Not done with a
+  # concurrency group: the GitHub docs don't say whether a job waiting for approval counts as pending
+  # (replaced by a newer one) or as in progress (kept).
+  supersede-prod:
+    name: Cancel older prod approvals
+    needs: dev
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel older runs waiting for prod
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          workflow_id=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .workflow_id)
+          runs=$(gh api "repos/$REPO/actions/workflows/$workflow_id/runs?status=waiting&per_page=100" \
+            --jq ".workflow_runs[] | select(.run_number < $RUN_NUMBER) | \"\(.id) \(.display_title)\"")
+          cancelled=0
+          while read -r id title; do
+            [[ -n "$id" ]] || continue
+            waits_for_prod=$(gh api "repos/$REPO/actions/runs/$id/pending_deployments" \
+              --jq '[.[].environment.name] | index("prod") != null')
+            if [[ "$waits_for_prod" != "true" ]]; then
+              continue
+            fi
+            if gh api -X POST "repos/$REPO/actions/runs/$id/cancel" --silent; then
+              echo "::notice::Cancelled $title (run $id): superseded by this release."
+              echo "- Cancelled [$title](https://github.com/$REPO/actions/runs/$id), superseded by this release." >> "$GITHUB_STEP_SUMMARY"
+              cancelled=$((cancelled + 1))
+            else
+              # It may have been approved or have finished in the meantime.
+              echo "::warning::Could not cancel $title (run $id)."
+            fi
+          done <<<"$runs"
+          if [[ "$cancelled" -eq 0 ]]; then
+            echo "- No older release was waiting for prod." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Waits for approval in the Environment prod. Refuses a release older than the one in overlays/prod.
+  prod:
+    name: prod
+    needs: supersede-prod
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      version: ${{ inputs.version }}
+      refuse_older: true
+    secrets: inherit

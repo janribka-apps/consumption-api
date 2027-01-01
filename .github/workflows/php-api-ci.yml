@@ -266,68 +266,54 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: $SEMANTIC_RELEASE
 
-  deploy-dev:
-    name: Deploy to dev
+  # Each release gets its own "Deploy vX.Y.Z" run (deploy-release.yml): dev, then prod after approval.
+  # A workflow_dispatch sent with GITHUB_TOKEN starts a new run (documented exception). The merged PR gets a
+  # comment with the version and a link to that run; semantic-release's own comments stay off because it
+  # runs before the Deploy run exists.
+  start-deploy:
+    name: Start Deploy v${{ needs.release.outputs.version }}
     needs: release
-    if: needs.release.outputs.version != ''
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      environment: dev
-      version: v${{ needs.release.outputs.version }}
-    secrets: inherit
-
-  # Only the newest release waits for prod approval: older runs of this workflow still waiting for the
-  # Environment prod are cancelled here. Manual Deploy runs are another workflow and are never touched.
-  # Not done with a concurrency group: the GitHub docs don't say whether a job waiting for approval counts
-  # as pending (replaced by a newer one) or as in progress (kept).
-  supersede-prod:
-    name: Cancel older prod approvals
-    needs: [release, deploy-dev]
     if: needs.release.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
-      actions: write
+      actions: write # dispatch deploy-release.yml
+      contents: read
+      pull-requests: write # comment on the merged PR
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      VERSION: v${{ needs.release.outputs.version }}
     steps:
-      - name: Cancel older runs waiting for prod
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_NUMBER: ${{ github.run_number }}
+      - name: Start the Deploy run
+        id: start
         run: |
           set -euo pipefail
-          workflow_id=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .workflow_id)
-          ids=$(gh api "repos/$REPO/actions/workflows/$workflow_id/runs?status=waiting&per_page=100" \
-            --jq ".workflow_runs[] | select(.run_number < $RUN_NUMBER) | .id")
-          for id in $ids; do
-            waits_for_prod=$(gh api "repos/$REPO/actions/runs/$id/pending_deployments" \
-              --jq '[.[].environment.name] | index("prod") != null')
-            if [[ "$waits_for_prod" != "true" ]]; then
-              continue
-            fi
-            if gh api -X POST "repos/$REPO/actions/runs/$id/cancel" --silent; then
-              echo "::notice::Cancelled run $id: it waited for prod approval and this release supersedes it."
-            else
-              # It may have been approved or have finished in the meantime.
-              echo "::warning::Could not cancel run $id."
-            fi
+          out=$(gh workflow run deploy-release.yml --repo "$REPO" --ref main -f version="$VERSION" 2>&1)
+          echo "$out"
+          url=$(grep -oE "https://github.com/$REPO/actions/runs/[0-9]+" <<<"$out" | head -n1 || true)
+          # gh prints the run URL "if available"; otherwise look the run up by its name.
+          for _ in 1 2 3 4 5 6; do
+            [[ -n "$url" ]] && break
+            sleep 5
+            url=$(gh run list --repo "$REPO" --workflow deploy-release.yml --event workflow_dispatch -L 10 \
+              --json displayTitle,url --jq ".[] | select(.displayTitle == \"Deploy $VERSION\") | .url" | head -n1)
           done
+          if [[ -z "$url" ]]; then
+            echo "::error::The Deploy $VERSION run was requested but not found."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Started [Deploy $VERSION]($url): dev, then prod after approval." >> "$GITHUB_STEP_SUMMARY"
 
-  # Waits for approval in the GitHub Environment prod (required reviewer, main only). Refuses a release
-  # older than the one in overlays/prod; rollbacks go through a manual Deploy run.
-  deploy-prod:
-    name: Deploy to prod
-    needs: [release, supersede-prod]
-    if: needs.release.outputs.version != ''
-    permissions:
-      contents: read
-      packages: read
-    uses: ./.github/workflows/deploy.yml
-    with:
-      environment: prod
-      version: v${{ needs.release.outputs.version }}
-      refuse_older: true
-    secrets: inherit
+      - name: Comment on the merged PR
+        env:
+          DEPLOY_URL: ${{ steps.start.outputs.url }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            echo "::warning::No PR found for $GITHUB_SHA, so no release comment."
+            exit 0
+          fi
+          gh pr comment "$pr" --repo "$REPO" \
+            --body "Released in [$VERSION](https://github.com/$REPO/releases/tag/$VERSION) · [Deploy $VERSION]($DEPLOY_URL)"

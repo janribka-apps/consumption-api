@@ -84,7 +84,11 @@ major verze; přepni ji přes `nvm use` nebo `fnm use` v kořeni repa. Nová ver
 Image se staví jednou a stejný image jde do všech prostředí; liší se jen konfigurace
 v gitops overlayi (ConfigMap, SealedSecret).
 
-- **Dev:** automaticky po každé nové verzi (CI volá workflow `deploy.yml`).
+- **Běh „Deploy vX.Y.Z“:** po každé nové verzi spustí CI (krok **Start Deploy vX.Y.Z**)
+  samostatný běh workflow **Deploy release** s názvem **Deploy vX.Y.Z**: nejdřív dev, pak prod.
+  Souhrn běhu ukáže, která verze kam šla. Mergnutý PR dostane komentář „Released in vX.Y.Z“
+  s odkazem na release a na tento běh.
+- **Dev:** v běhu Deploy vX.Y.Z automaticky.
 - **Ručně a rollback:** Actions → **Deploy** → Run workflow → prostředí a verze (např.
   `0.5.0` nebo `v0.5.0`, bez hashe commitu). Starší verze = rollback, jen na `v0.5.0`
   a novější; starší workflow odmítne (neloguje v JSON a do chybových výpisů mohla zapsat hesla,
@@ -99,11 +103,12 @@ v gitops overlayi (ConfigMap, SealedSecret).
 - **Migrace databáze** spustí při každém nasazení migrate Job ještě před novým API (když čekají,
   nejdřív záloha, pak `migrations:migrate`). Když selže, nasazení se zastaví a běží dál staré API. Viz
   [`MIGRATIONS.md`](MIGRATIONS.md).
-- **Prod:** po nasazení na dev čeká v CI běhu každé nové verze krok **Deploy to prod** na
-  schválení v GitHub Environment `prod` (běh → **Review deployments** → `prod` → **Approve and
-  deploy**; jen z `main`). Čeká jen nejnovější verze: starší běh, který ještě čeká, nová verze
-  zruší (krok **Cancel older prod approvals**). Verzi starší, než je v
-  `apps/api/overlays/prod/kustomization.yaml`, krok odmítne (běh skončí chybou).
+- **Prod:** v běhu Deploy vX.Y.Z po dev čeká krok **prod** na schválení v GitHub Environment
+  `prod` (běh → **Review deployments** → `prod` → **Approve and deploy**; jen z `main`). Čeká
+  jen nejnovější verze: starší běh Deploy, který ještě čeká, nová verze zruší (krok **Cancel
+  older prod approvals**). Verzi starší, než je v `apps/api/overlays/prod/kustomization.yaml`,
+  krok odmítne (běh skončí chybou). Běh Deploy release jde spustit i ručně (Actions → **Deploy
+  release** → verze) a chová se stejně.
 - **Rollback prod:** jen ručně, Actions → **Deploy** → prostředí `prod` a starší verze (nebo
   `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`), se stejným schválením.
   Nasadí se, až bude prod server běžet (consumption-gitops `docs/DEPLOYMENT_GUIDE.md` sekce 7).

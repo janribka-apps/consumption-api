@@ -99,5 +99,8 @@ v gitops overlayi (ConfigMap, SealedSecret).
 - **Migrace databáze** spustí při každém nasazení migrate Job ještě před novým API (když čekají,
   nejdřív záloha, pak `migrations:migrate`). Když selže, nasazení se zastaví a běží dál staré API. Viz
   [`MIGRATIONS.md`](MIGRATIONS.md).
-- **Prod:** zatím neexistuje; volba `prod` přibude spolu s `overlays/prod/` (viz
-  `DEPLOYMENT_GUIDE.md` sekce 7).
+- **Prod:** jen ručně (Actions → **Deploy** → prostředí `prod`, nebo
+  `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`). Běh čeká na schválení
+  v GitHub Environment `prod` (záložka Actions → běh → **Review deployments**) a spustit ho jde
+  jen z `main`. Zapíše tag do `apps/api/overlays/prod/kustomization.yaml`; nasadí se, až bude
+  prod server běžet (consumption-gitops `docs/DEPLOYMENT_GUIDE.md` sekce 7).

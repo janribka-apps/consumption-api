@@ -8,11 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Environment (prod is added together with overlays/prod)"
+        description: "Environment (prod waits for approval in the GitHub Environment prod)"
         required: true
         type: choice
         options:
           - dev
+          - prod
       version:
         description: "Release to deploy, e.g. 0.6.0 or v0.6.0; an older one rolls back (v0.5.0 or newer)"
         required: true

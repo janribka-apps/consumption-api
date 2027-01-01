@@ -104,11 +104,13 @@ v gitops overlayi (ConfigMap, SealedSecret).
   nejdřív záloha, pak `migrations:migrate`). Když selže, nasazení se zastaví a běží dál staré API. Viz
   [`MIGRATIONS.md`](MIGRATIONS.md).
 - **Prod:** v běhu Deploy vX.Y.Z po dev čeká krok **prod** na schválení v GitHub Environment
-  `prod` (běh → **Review deployments** → `prod` → **Approve and deploy**; jen z `main`). Čeká
-  jen nejnovější verze: starší běh Deploy, který ještě čeká, nová verze zruší (krok **Cancel
-  older prod approvals**). Verzi starší, než je v `apps/api/overlays/prod/kustomization.yaml`,
-  krok odmítne (běh skončí chybou). Běh Deploy release jde spustit i ručně (Actions → **Deploy
-  release** → verze) a chová se stejně.
-- **Rollback prod:** jen ručně, Actions → **Deploy** → prostředí `prod` a starší verze (nebo
-  `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`), se stejným schválením.
-  Nasadí se, až bude prod server běžet (consumption-gitops `docs/DEPLOYMENT_GUIDE.md` sekce 7).
+  `prod` (běh → **Review deployments** → `prod` → **Approve and deploy**; jen z `main`). Čekat
+  může víc běhů najednou a schvaluješ je v libovolném pořadí; nic se samo neruší. Běh, který
+  nikdo neschválí, GitHub po 30 dnech zruší. Souhrn běhu ukáže `stará → nová` verze, `unchanged`,
+  nebo u starší verze **rollback** s upozorněním `prod rollback: vA -> vB`. Běh Deploy release
+  jde spustit i ručně (Actions → **Deploy release** → verze) a chová se stejně.
+- **Rollback prod:** schval (nebo u už schváleného spusť znovu job **prod**, **Re-run**) starší
+  běh Deploy vX.Y.Z; jde to do 30 dnů od jeho spuštění. Starší verze ručně: Actions → **Deploy** →
+  prostředí `prod` a verze (nebo `gh workflow run deploy.yml -f environment=prod -f version=v0.6.4`),
+  se stejným schválením. Nasadí se, až bude prod server běžet (consumption-gitops
+  `docs/DEPLOYMENT_GUIDE.md` sekce 7).

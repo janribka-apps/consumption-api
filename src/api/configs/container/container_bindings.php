@@ -37,6 +37,7 @@ use JR\Tracker\RequestValidator\Request\Contract\RequestValidatorFactoryInterfac
 use JR\Tracker\RequestValidator\Request\Implementation\RequestValidatorFactory;
 use JR\Tracker\Service\Contract\AuthServiceInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
+use JR\Tracker\Service\Contract\CsrfServiceInterface;
 use JR\Tracker\Service\Contract\EntityManagerServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
 use JR\Tracker\Service\Contract\HealthServiceInterface;
@@ -218,6 +219,9 @@ return [
   CookieServiceInterface::class => fn(ContainerInterface $container) => $container->get(
     CookieService::class
   ),
+  CsrfServiceInterface::class => fn(ContainerInterface $container) => $container->get(
+    CsrfService::class
+  ),
   SessionServiceInterface::class => fn(ContainerInterface $container) => $container->get(
     SessionService::class
   ),
@@ -271,7 +275,7 @@ return [
     // $twig->addExtension(new IntlExtension());
     return $twig;
   },
-  'csrf' => fn(ResponseFactoryInterface $responseFactory, CsrfService $csrf) => new CsrfGuard(
+  'csrf' => fn(ResponseFactoryInterface $responseFactory, CsrfServiceInterface $csrf) => new CsrfGuard(
     $responseFactory,
     failureHandler: $csrf->failureHandler(),
     persistentTokenMode: true

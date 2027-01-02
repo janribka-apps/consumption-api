@@ -13,6 +13,7 @@ use JR\Tracker\Exception\VerificationException;
 use JR\Tracker\Mail\SignUpEmail;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Repository\Contract\VerifyEmailRepositoryInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Implementation\VerifyEmailService;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -24,6 +25,7 @@ class VerifyEmailServiceTest extends TestCase
   private UserRepositoryInterface|MockObject $userRepository;
   private VerifyEmailRepositoryInterface|MockObject $verifyEmailRepository;
   private SignUpEmail|MockObject $signUpEmail;
+  private LoggerServiceInterface|MockObject $loggerService;
   private VerifyEmailService $verifyEmailService;
 
   protected function setUp(): void
@@ -32,12 +34,14 @@ class VerifyEmailServiceTest extends TestCase
     $this->userRepository = $this->createMock(UserRepositoryInterface::class);
     $this->verifyEmailRepository = $this->createMock(VerifyEmailRepositoryInterface::class);
     $this->signUpEmail = $this->createMock(SignUpEmail::class);
+    $this->loggerService = $this->createMock(LoggerServiceInterface::class);
 
     $this->verifyEmailService = new VerifyEmailService(
       $this->config,
       $this->userRepository,
       $this->verifyEmailRepository,
-      $this->signUpEmail
+      $this->signUpEmail,
+      $this->loggerService
     );
   }
 
@@ -71,6 +75,10 @@ class VerifyEmailServiceTest extends TestCase
 
     $this->signUpEmail->expects($this->never())
       ->method('send');
+    $this->loggerService->expects($this->once())
+      ->method('warning')
+      ->with('Verification email requested for an unknown account', []);
+    $this->loggerService->expects($this->never())->method('info');
 
     $this->verifyEmailService->attemptResend($email);
   }
@@ -81,6 +89,7 @@ class VerifyEmailServiceTest extends TestCase
     $email = 'verified@example.com';
     $user = $this->createMock(UserInterface::class);
     $user->method('getEmailVerifiedAt')->willReturn(new \DateTimeImmutable());
+    $user->method('getUuid')->willReturn('uuid-verified-user');
 
     $this->userRepository->expects($this->once())
       ->method('getByEmail')
@@ -89,6 +98,10 @@ class VerifyEmailServiceTest extends TestCase
 
     $this->signUpEmail->expects($this->never())
       ->method('send');
+    $this->loggerService->expects($this->once())
+      ->method('info')
+      ->with('Verification email requested for a verified account', ['userUuid' => 'uuid-verified-user']);
+    $this->loggerService->expects($this->never())->method('warning');
 
     $this->verifyEmailService->attemptResend($email);
   }

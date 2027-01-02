@@ -134,13 +134,14 @@ class PasswordResetServiceTest extends TestCase
     $this->passwordResetService->attemptRequest('test@example.com');
   }
 
-  #[TestDox('PasswordResetService: attemptRequest logs the same event with a null UUID for an unknown account')]
-  public function testAttemptRequestLogsUnknownAccount(): void
+  #[TestDox('PasswordResetService: attemptRequest logs only a warning without context for an unknown account')]
+  public function testAttemptRequestLogsWarningForUnknownAccount(): void
   {
     $this->userRepository->method('getByEmail')->willReturn(null);
     $this->loggerService->expects($this->once())
-      ->method('info')
-      ->with('Password reset requested', ['userUuid' => null]);
+      ->method('warning')
+      ->with('Password reset requested for an unknown account', []);
+    $this->loggerService->expects($this->never())->method('info');
 
     $this->passwordResetService->attemptRequest('nonexistent@example.com');
   }

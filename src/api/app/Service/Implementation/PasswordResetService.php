@@ -34,11 +34,12 @@ class PasswordResetService implements PasswordResetServiceInterface
   public function attemptRequest(string $email): void
   {
     $user = $this->userRepository->getByEmail($email);
-    $this->loggerService->info('Password reset requested', ['userUuid' => $user?->getUuid()]);
 
     if (isset($user)) {
+      $this->loggerService->info('Password reset requested', ['userUuid' => $user->getUuid()]);
       $this->passwordResetEmail->send($user, $this->createLink(...));
     } else {
+      $this->loggerService->warning('Password reset requested for an unknown account');
       // Dummy call
       password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT, ['cost' => 4]);
     }

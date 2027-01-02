@@ -12,6 +12,7 @@ use JR\Tracker\Exception\VerificationException;
 use JR\Tracker\Mail\SignUpEmail;
 use JR\Tracker\Repository\Contract\UserRepositoryInterface;
 use JR\Tracker\Repository\Contract\VerifyEmailRepositoryInterface;
+use JR\Tracker\Service\Contract\LoggerServiceInterface;
 use JR\Tracker\Service\Contract\VerifyEmailServiceInterface;
 
 class VerifyEmailService implements VerifyEmailServiceInterface
@@ -21,6 +22,7 @@ class VerifyEmailService implements VerifyEmailServiceInterface
     private readonly UserRepositoryInterface $userRepository,
     private readonly VerifyEmailRepositoryInterface $verifyEmailRepository,
     private readonly SignUpEmail $signUpEmail,
+    private readonly LoggerServiceInterface $loggerService,
   ) {
   }
 
@@ -63,6 +65,15 @@ class VerifyEmailService implements VerifyEmailServiceInterface
     $user = $this->userRepository->getByEmail($email);
 
     if (!isset($user) || $user->getEmailVerifiedAt() !== null) {
+      if (!isset($user)) {
+        $this->loggerService->warning('Verification email requested for an unknown account');
+      } else {
+        $this->loggerService->info(
+          'Verification email requested for a verified account',
+          ['userUuid' => $user->getUuid()],
+        );
+      }
+
       // Dummy call
       password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT, ['cost' => 4]);
 

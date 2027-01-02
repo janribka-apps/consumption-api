@@ -7,16 +7,14 @@ namespace JR\Tracker\Mail;
 use DateTime;
 use JR\Tracker\Config;
 use JR\Tracker\Entity\User\Contract\UserInterface;
+use JR\Tracker\Service\Contract\EmailServiceInterface;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\BodyRendererInterface;
 
 class SignUpEmail
 {
   public function __construct(
     private readonly Config $config,
-    private readonly MailerInterface $mailer,
-    private readonly BodyRendererInterface $renderer
+    private readonly EmailServiceInterface $emailService
   ) {
   }
 
@@ -46,7 +44,6 @@ class SignUpEmail
         ]
       );
 
-    $this->renderer->render($message);
-    $this->mailer->send($message);
+    $this->emailService->send($message, 'sign_up', $user);
   }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use JR\Tracker\Enum\AppEnvironmentEnum;
+use JR\Tracker\Enum\MailerDriverEnum;
 use JR\Tracker\Enum\StorageDriverEnum;
 
 $boolean = function (mixed $value) {
@@ -125,7 +126,7 @@ return [
     ],
   ],
   'mailer' => [
-    'driver' => $_ENV['MAILER_DRIVER'] ?? 'smtp',
+    'driver' => MailerDriverEnum::from($_ENV['MAILER_DRIVER'] ?? MailerDriverEnum::SMTP->value),
     'dsn' => $_ENV['MAILER_DSN'],
     'from' => $_ENV['MAILER_FROM'],
   ],

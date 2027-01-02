@@ -38,6 +38,7 @@ use JR\Tracker\RequestValidator\Request\Implementation\RequestValidatorFactory;
 use JR\Tracker\Service\Contract\AuthServiceInterface;
 use JR\Tracker\Service\Contract\CookieServiceInterface;
 use JR\Tracker\Service\Contract\CsrfServiceInterface;
+use JR\Tracker\Service\Contract\EmailServiceInterface;
 use JR\Tracker\Service\Contract\EntityManagerServiceInterface;
 use JR\Tracker\Service\Contract\HashServiceInterface;
 use JR\Tracker\Service\Contract\HealthServiceInterface;
@@ -50,6 +51,7 @@ use JR\Tracker\Service\Contract\VerifyEmailServiceInterface;
 use JR\Tracker\Service\Implementation\AuthService;
 use JR\Tracker\Service\Implementation\CookieService;
 use JR\Tracker\Service\Implementation\CsrfService;
+use JR\Tracker\Service\Implementation\EmailService;
 use JR\Tracker\Service\Implementation\EntityManagerService;
 use JR\Tracker\Service\Implementation\HashService;
 use JR\Tracker\Service\Implementation\HealthService;
@@ -77,9 +79,8 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\PhpFilesAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Cache\Psr16Cache;
-use Symfony\Component\Mailer\Mailer;
-use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\BodyRendererInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
@@ -243,6 +244,9 @@ return [
   LoggerServiceInterface::class => fn(ContainerInterface $container) => $container->get(
     LoggerService::class
   ),
+  EmailServiceInterface::class => fn(ContainerInterface $container) => $container->get(
+    EmailService::class
+  ),
   PasswordResetServiceInterface::class => fn(ContainerInterface $container) => $container->get(
     PasswordResetService::class
   ),
@@ -315,11 +319,7 @@ return [
 
     return $clockwork;
   },
-  MailerInterface::class => function (Config $config) {
-    $transport = Transport::fromDsn($config->get('mailer.dsn'));
-
-    return new Mailer($transport);
-  },
+  TransportInterface::class => fn(Config $config) => Transport::fromDsn($config->get('mailer.dsn')),
   BodyRendererInterface::class => fn(Twig $twig) => new BodyRenderer($twig->getEnvironment()),
   RouteParserInterface::class => fn(App $app) => $app->getRouteCollector()->getRouteParser(),
   CacheInterface::class => fn(Redis $redis) => new Psr16Cache(new RedisAdapter($redis, 'app')),

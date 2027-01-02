@@ -169,6 +169,26 @@ Local log files are in `src/api/storage/logs`:
 After a fresh checkout make the folder writable for the container: `chmod 0777 src/api/storage/logs`. The files are not
 rotated; delete them by hand when they grow.
 
+#### Emails
+
+The API sends emails to the address in `MAILER_DSN`. `MAILER_DRIVER` only names what is behind that address and doesn't
+change where emails go, so a switch changes both values. An unknown driver is an error, the API doesn't start with it.
+
+| Variable        | Values                                          | Default  |
+| --------------- | ----------------------------------------------- | -------- |
+| `MAILER_DRIVER` | `smtp` (mail server), `postfix` (Postfix queue) | `smtp`   |
+| `MAILER_DSN`    | address of the mail server or Postfix           | required |
+
+Every attempt to send an email makes one log record:
+
+- `Email accepted` (info): `emailType` (`sign_up`, `password_reset`), `userUuid`, `queueId`
+- `Email not accepted` (error): `emailType`, `userUuid`, `reason`
+
+A refused email is also logged by the general error handler, with its trace.
+
+Accepted doesn't mean delivered: with `postfix` the email is only in the queue, and `queueId` finds it in the Postfix
+log. With `smtp` the `queueId` has no use.
+
 ### Web Development
 
 - Web app runs on `http://localhost:3000`
